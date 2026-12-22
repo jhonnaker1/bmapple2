@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+Fixes and features from the sibling projects (BMCoco 0.5.16, BMAtariST,
+BMAmiga, BMDOS) and BMA800XL:
+
+- Screen captures: **Print Screen** or **Shift+F10** saves the Apple's
+  picture as a PNG file in the card's `screencaptures` folder, named after
+  the disk. The web UI has a *Take Screen Capture* button and a *Screen
+  Captures* page to look at, download and delete them. (Print Screen was
+  the Apple keyboard's F13, which is now not on any key)
+- The Pi 5 runs at its full clock (2.4 GHz; it was left at 1.5 GHz)
+- Pi 4 and 5: a frame that takes a little too long is shown as soon as it
+  is ready, not held for another whole frame, with three picture buffers in
+  place of two
+- Pi 4 and 5: the network and the web UI get at least 1 ms each frame
+  (`task_time_us`), not one short turn: while KEGS was busy they could be
+  starved, which slows FujiNet, the modem and uploads
+- The picture keeps its shape on 5:4 monitors (1280x1024), where it was
+  squashed to fit the width
+- The Network menu shows the clock, or how long until the next try to set
+  it, and *Sync Time Now* tries at once. A failed lookup is tried again
+  after 15 s for two minutes, then every 5 minutes (it waited 5 minutes
+  from the first)
+- USB sticks formatted exFAT (most over 32 GB) can be used
+- A USB mouse whose receiver has a vendor section before the mouse (the
+  Geezer 2.4G set) now moves
+- Requests to the Pi's firmware from two cores no longer mix up their
+  answers
+- `audio_buffer_ms` is at least 32 ms on the Pi 4 and 40 ms on the Pi 5,
+  where shorter buffers break up
+- Tests: screen captures, the Network menu's clock, how frames are paced on
+  the Pi 4 and 5, and where the picture goes on the display
+
 ## 0.4.7 – 2026-11-20
 
 - FujiNet: a FujiNet-PC on another computer, built for the Apple II, can

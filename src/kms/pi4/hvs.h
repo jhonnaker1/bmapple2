@@ -25,9 +25,9 @@
 // kernels. Frames are paced by the channel's frame counter.
 //
 // Display list memory used (words): the firmware keeps the first 32 and
-// its own lists; BMApple2 uses 88 words from 3072 (or 2048, or 1024,
+// its own lists; BMApple2 uses 120 words from 3072 (or 2048, or 1024,
 // whichever doesn't overlap the firmware's list for the channel): two
-// kernels, then two list slots used in turn, so the list being shown is
+// kernels, then three list slots, so the list being shown is
 // never written to.
 //
 
@@ -88,8 +88,15 @@ private:
   uint32_t m_nFirmwareList;    // the firmware's DISPLISTx, to restore
   unsigned m_nRegion;          // BMApple2's display list memory (words)
   unsigned m_nKernelSmooth, m_nKernelSharp;
-  unsigned m_nSlot[2];
-  unsigned m_nNextSlot;        // list slot written next: 0 or 1
+  // Three list slots: the one the HVS is showing, one it takes at the next
+  // frame, and one to write. With two, a second Show() before the next
+  // frame wrote over the list being shown (flicker), and late frames are
+  // shown without waiting for one.
+  enum { Slots = 3, NoSlot = Slots };
+  unsigned m_nSlot[Slots];
+  unsigned m_nActiveSlot;      // being shown, or NoSlot (the firmware's)
+  unsigned m_nPendingSlot;     // taken at the next frame, or NoSlot
+  unsigned m_nPendingCount;    // the frame count after it was written
   bool m_bAttached;
 };
 

@@ -46,6 +46,7 @@
 #include "../host.h"
 #include "bmapple2.h"
 #include "osd.h"
+#include "screen_capture.h"
 
 /* KEGS (protos.h declares them; the names are KEGS's). */
 extern int g_audio_enable;
@@ -204,6 +205,7 @@ static int monitor_mono_set;         /* we turned the $C021 switch on */
 static uint8_t luma_r[256], luma_g[256], luma_b[256];
 static uint16_t mono_rgb565[256];
 
+extern Iwm g_iwm;
 extern int g_cur_a2_stat;
 extern word32 g_c034_val;
 extern dword64 g_cur_dfcyc;
@@ -324,6 +326,45 @@ static void copy_picture(void)
 	}
 }
 
+/* The picture for a screen capture: KEGS's, in the monitor's colours, as
+   0xRRGGBB, before the notification and the disk activity are drawn. The
+   caller frees it. NULL before KEGS has started, or with no memory. */
+uint32_t *bmapple2_capture_picture(int *w, int *h)
+{
+	uint32_t *copy;
+	size_t i;
+	if (kegs_pixels == NULL)
+		return NULL;
+	copy = malloc((size_t) FB_W * FB_H * sizeof(*copy));
+	if (copy == NULL)
+		return NULL;
+	for (i = 0; i < (size_t) FB_W * FB_H; i++) {
+		uint32_t p = kegs_pixels[i] & 0xffffff;
+		if (monitor != 0) {
+			uint32_t luma = luma_r[p >> 16] + luma_g[(p >> 8) & 0xff] + luma_b[p & 0xff];
+			p = (monitors[monitor].r * luma / 255) << 16
+			    | (monitors[monitor].g * luma / 255) << 8
+			    | (monitors[monitor].b * luma / 255);
+		}
+		copy[i] = p;
+	}
+	*w = FB_W;
+	*h = FB_H;
+	return copy;
+}
+
+/* The disk a screen capture is named after: the 5.25" disk in drive 1, or
+   the 3.5" one, or the first hard disk; NULL with none. */
+const char *bmapple2_capture_source(void)
+{
+	Disk *disks[] = {&g_iwm.drive525[0], &g_iwm.drive35[0], &g_iwm.smartport[0]};
+	unsigned i;
+	for (i = 0; i < sizeof disks / sizeof disks[0]; i++)
+		if (disks[i]->name_ptr != NULL && disks[i]->name_ptr[0] != '\0')
+			return disks[i]->name_ptr;
+	return NULL;
+}
+
 /* ---- Disk activity -------------------------------------------------------- */
 
 /* While a 5.25" or 3.5" drive turns: its slot and drive, track and (3.5")
@@ -332,8 +373,6 @@ static void copy_picture(void)
    empty, so that a program stuck loading can be seen to be (from BMCoco).
    Read from KEGS's IWM once a frame. Hard disks (SmartPort) aren't shown.
    The disk_activity option (Video, Show Disk Activity) turns it off. */
-
-extern Iwm g_iwm;
 
 static int da_enabled = -1;
 static dword64 da_last_read;
@@ -618,6 +657,7 @@ void bmapple2_idle(void)
 	double now = host_time();
 	bmapple2_feed_silence();
 	bmapple2_fujinet_poll();
+	bmapple2_do_captures();
 	if (now - last_sync_time >= 1.0) {
 		last_sync_time = now;
 		sync_files();
@@ -630,7 +670,7 @@ void bmapple2_idle(void)
 /* ---- ROM --------------------------------------------------------------- */
 
 /* PATH in the card's DIR folder ("" for the root). */
-static void card_path(char *path, size_t size, const char *dir, const char *name)
+void bmapple2_card_path(char *path, size_t size, const char *dir, const char *name)
 {
 	const char *root = bmapple2_sd_root();
 	size_t len = strlen(root);
@@ -645,7 +685,7 @@ static int read_rom_part(const char *name, unsigned char *buf, size_t size)
 	struct stat st;
 	FILE *f;
 	size_t got;
-	card_path(path, sizeof path, "roms", name);
+	bmapple2_card_path(path, sizeof path, "roms", name);
 	if (stat(path, &st) != 0 || (size_t) st.st_size != size)
 		return FALSE;
 	f = fopen(path, "rb");
@@ -660,7 +700,7 @@ static void write_rom(const char *name, const unsigned char *data, size_t size)
 {
 	char path[256];
 	FILE *f;
-	card_path(path, sizeof path, "roms", name);
+	bmapple2_card_path(path, sizeof path, "roms", name);
 	f = fopen(path, "wb");
 	if (f == NULL || fwrite(data, 1, size, f) != size) {
 		printf("BMApple2: cannot write %s\n", path);
@@ -686,7 +726,7 @@ static void make_roms(void)
 	struct stat st;
 	unsigned char *buf;
 
-	card_path(path, sizeof path, "roms", "ROM.03");
+	bmapple2_card_path(path, sizeof path, "roms", "ROM.03");
 	if (stat(path, &st) != 0) {
 		buf = malloc(256 * 1024);
 		if (buf != NULL && read_rom_part("341-0728", buf, 128 * 1024)
@@ -703,7 +743,7 @@ static void make_roms(void)
 		free(buf);
 	}
 
-	card_path(path, sizeof path, "roms", "APPLE2E.ROM");
+	bmapple2_card_path(path, sizeof path, "roms", "APPLE2E.ROM");
 	if (stat(path, &st) != 0) {
 		buf = calloc(32 * 1024, 1);
 		if (buf != NULL
@@ -762,14 +802,14 @@ static void find_roms(void)
 		machine_rom[m][0] = '\0';
 		for (d = 0; dirs[d] != NULL && machine_rom[m][0] == '\0'; d++) {
 			for (n = 0; machines[m].files[n] != NULL; n++) {
-				card_path(machine_rom[m], sizeof machine_rom[m], dirs[d],
+				bmapple2_card_path(machine_rom[m], sizeof machine_rom[m], dirs[d],
 				          machines[m].files[n]);
 				if (rom_file_is(machine_rom[m], machines[m].size))
 					break;
 				machine_rom[m][0] = '\0';
 			}
 			if (machine_rom[m][0] == '\0') {
-				card_path(machine_rom[m], sizeof machine_rom[m], dirs[d], "ROM");
+				bmapple2_card_path(machine_rom[m], sizeof machine_rom[m], dirs[d], "ROM");
 				if (!rom_file_is(machine_rom[m], machines[m].size))
 					machine_rom[m][0] = '\0';
 			}
@@ -891,8 +931,15 @@ static void process_input(void)
 			continue;
 		}
 		if (usage == KEY_MENU) {
-			if (pressed)
+			if (pressed && (host_key_down(USAGE_LSHIFT) || host_key_down(USAGE_RSHIFT)))
+				bmapple2_capture_key();
+			else if (pressed)
 				open_menu = TRUE;
+			continue;
+		}
+		if (usage == USAGE_PRINT_SCREEN) {
+			if (pressed)
+				bmapple2_capture_key();
 			continue;
 		}
 		if (usage == USAGE_CAPS_LOCK) {
@@ -1084,6 +1131,7 @@ void bmapple2_main(void)
 		startup_slot_continue();
 		monitor_switch();
 		copy_picture();
+		bmapple2_do_captures();
 		draw_disk_activity();
 		osd_draw_notification(fb_pixels, fb_pitch_px, FB_W, FB_H);
 		host_video_present(vsync_lock);

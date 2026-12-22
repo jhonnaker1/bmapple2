@@ -7,6 +7,7 @@
 
 ROOT := ../..
 KEGS := $(ROOT)/third_party/kegs/src
+ZLIB := $(ROOT)/third_party/zlib
 include $(ROOT)/src/port/kegs.mk
 
 CC ?= cc
@@ -18,6 +19,8 @@ OBJS := $(addprefix $(OUT)/kegs/,$(KEGS_SRCS:.c=.o) $(KEGS_HOST_SRCS:.c=.o)) \
         $(OUT)/port/snddrv.o $(OUT)/port/menu.o $(OUT)/port/osd.o \
         $(OUT)/port/scc_socket_driver.o $(OUT)/port/usbsticks.o \
         $(OUT)/port/fswrap.o $(OUT)/port/smartport.o $(OUT)/port/fujinet.o \
+        $(OUT)/port/screen_capture.o \
+        $(addprefix $(OUT)/zlib/,adler32.o crc32.o zutil.o deflate.o trees.o) \
         $(OUT)/host_sim.o $(OUT)/live.o
 
 all: $(OUT)/bmapple2_sim
@@ -43,11 +46,17 @@ $(OUT)/port/smartport.o: $(ROOT)/src/port/smartport.c $(ROOT)/src/port/bmapple2.
 	@$(CC) $(CFLAGS) -w -c -o $@ $<
 
 $(OUT)/port/%.o: $(ROOT)/src/port/%.c $(ROOT)/src/port/bmapple2.h \
-                 $(ROOT)/src/port/osd.h $(ROOT)/src/host.h
+                 $(ROOT)/src/port/osd.h $(ROOT)/src/port/screen_capture.h $(ROOT)/src/host.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Wall -Wextra -Wno-unused-parameter -c -o $@ $<
 
-$(OUT)/host_sim.o: host_sim.c live.h $(ROOT)/src/host.h
+$(OUT)/port/screen_capture.o: CFLAGS += -DZ_SOLO -I $(ZLIB)
+
+$(OUT)/zlib/%.o: $(ZLIB)/%.c
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) -DZ_SOLO -w -c -o $@ $<
+
+$(OUT)/host_sim.o: host_sim.c live.h $(ROOT)/src/host.h $(ROOT)/src/port/screen_capture.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Wall -c -o $@ $<
 

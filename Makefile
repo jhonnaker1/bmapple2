@@ -31,15 +31,20 @@ BUILD := build
 KEGS_OBJS := $(addprefix $(BUILD)/kegs/,$(KEGS_SRCS:.c=.o))
 KEGS_LIB := $(BUILD)/libkegs.a
 
+# zlib's compression, for PNG screen captures (third_party/zlib/UPDATING.md).
+ZLIB_OBJS := $(addprefix third_party/zlib/,adler32.o crc32.o zutil.o deflate.o trees.o)
+
 OBJS = src/main.o src/kernel.o src/logging.o src/options.o \
        src/port/platform.o src/port/keymap.o src/port/joystick.o \
        src/port/snddrv.o src/port/menu.o src/port/osd.o \
        src/port/scc_stub.o src/port/scc_socket_driver.o src/port/posix_extra.o \
        src/port/fswrap.o src/port/usbsticks.o src/port/smartport.o src/port/fujinet.o \
+       src/port/screen_capture.o \
        src/network.o src/network_time_sync.o \
        src/webui/webui.o src/webui/webui_http.o src/webui/webui_fs.o \
        src/webui/webui_machine.o src/webui/webui_assets.o \
-       src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o
+       src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o \
+       $(ZLIB_OBJS)
 
 # Display and sound. The Pi 2 and 3 use the VideoCore through VCHIQ
 # (dispmanx, from BMC64); the Pi 4 and 5 use Circle's framebuffer and HDMI
@@ -82,6 +87,11 @@ CPPFLAGS += $(VERSION_DEFINES)
 
 # The port's C files include KEGS's headers (defc.h and the rest).
 src/port/%.o src/port/%.d: CFLAGS += -I $(KEGS) -I src/port -idirafter src/port/compat -std=gnu11
+
+# zlib without its gz* file functions; screen_capture.c supplies zalloc and
+# zfree. It is built unchanged, without warnings, like KEGS.
+third_party/zlib/%.o third_party/zlib/%.d: CFLAGS += -DZ_SOLO -w
+src/port/screen_capture.o src/port/screen_capture.d: CFLAGS += -DZ_SOLO -I third_party/zlib
 
 # KEGS itself: compiled into build/ so the submodule stays clean. clock.c's
 # get_dtime() and micro_sleep() are renamed out of the way of BMApple2's
@@ -144,7 +154,7 @@ EXTRACLEAN += $(OBJS) src/*.o src/port/*.d src/*.d src/webui/*.d src/sdcard/*.d 
               src/av/*.o src/av/*.d src/kms/common/*.o src/kms/common/*.d \
               src/kms/pi4/*.o src/kms/pi4/*.d \
               src/kms/pi5/*.o src/kms/pi5/*.d src/v3d/*.o src/v3d/*.d \
-              src/pi45/*.o src/pi45/*.d
+              src/pi45/*.o src/pi45/*.d third_party/zlib/*.o third_party/zlib/*.d
 .PHONY: distclean
 
 distclean: clean

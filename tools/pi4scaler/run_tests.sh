@@ -20,8 +20,8 @@
 #
 # Modified for BMApple2.
 #
-# Tests the shared Pi 4/5 ARM smooth scaling and CRT shader (src/av/scaler.*)
-# and how a frame is shared between cores (src/av/frameshare.h) on the PC.
+# Tests the shared Pi 4/5 ARM smooth scaling and CRT shader (src/av/scaler.*),
+# where the picture goes on the display (src/av/layout.h) and how a frame is shared between cores (src/av/frameshare.h) on the PC.
 # The pictures go to tools/pi4scaler/out/.
 #
 #   tools/pi4scaler/run_tests.sh
@@ -35,11 +35,33 @@ rm -rf "$HERE/out"
 mkdir -p "$HERE/out"
 "$HERE/build/pi4scaler_test" "$HERE/out"
 echo
+"$HERE/build/layout_test"
+echo
 # ThreadSanitizer stops on some newer Linux kernels' address layout; run it
 # without address space randomisation where setarch is available.
-if command -v setarch > /dev/null
+run_share_test() {
+    if command -v setarch > /dev/null
+    then
+        setarch "$(uname -m)" -R "$1"
+    else
+        "$1"
+    fi
+}
+
+# Kernels with an address space size ThreadSanitizer does not support (the
+# Pi 5's 64-bit Raspberry Pi OS kernel) run the test without it instead.
+LOG="$HERE/build/share_test.log"
+STATUS=0
+run_share_test "$HERE/build/share_test" > "$LOG" 2>&1 || STATUS=$?
+cat "$LOG"
+if [ "$STATUS" -ne 0 ]
 then
-    setarch "$(uname -m)" -R "$HERE/build/share_test"
-else
-    "$HERE/build/share_test"
+    if ! grep -q "ThreadSanitizer: unsupported VMA range" "$LOG"
+    then
+        exit "$STATUS"
+    fi
+    echo
+    echo "ThreadSanitizer does not support this kernel's address space;"
+    echo "running the frame sharing test without it."
+    run_share_test "$HERE/build/share_test_plain"
 fi

@@ -41,17 +41,20 @@ static const char FromDisplay[] = "kms";
 static const unsigned FrameTimeoutMs = 100;
 
 Display::Display(void)
-    : m_bAttached(false), m_nPitch(0), m_nBufferWords(0), m_nBack(0),
-      m_bFlipPending(false), m_nFlipCount(0), m_bHavePicture(false),
+    : m_bAttached(false), m_nBuffers(0), m_nPitch(0), m_nBufferWords(0), m_nBack(0),
+      m_nShown(0), m_nQueued(0), m_bFlipPending(false), m_nFlipCount(0),
+      m_nPaceCount(0), m_bHavePicture(false),
       m_bTimedOut(false) {
-  m_pBuffer[0] = m_pBuffer[1] = 0;
+  for (unsigned i = 0; i < MaxBuffers; i++) {
+    m_pBuffer[i] = 0;
+  }
   memset(&m_Plane, 0, sizeof m_Plane);
 }
 
 Display::~Display(void) { FreeBuffers(); }
 
 void Display::FreeBuffers(void) {
-  for (unsigned i = 0; i < 2; i++) {
+  for (unsigned i = 0; i < MaxBuffers; i++) {
     if (m_pBuffer[i] != 0) {
       CMemorySystem::HeapFree(m_pBuffer[i]);
       m_pBuffer[i] = 0;
@@ -90,7 +93,8 @@ bool Display::SetPicture(unsigned src_w, unsigned src_h, unsigned x, unsigned y,
       m_Hvs.WaitForChange((now + 1) & 63, FrameTimeoutMs);
     }
     FreeBuffers();
-    for (unsigned i = 0; i < 2; i++) {
+    m_nBuffers = MaxBuffers;
+    for (unsigned i = 0; i < m_nBuffers; i++) {
       m_pBuffer[i] = (uint32_t *)CMemorySystem::HeapAllocate(words * 4, HEAP_DMA30);
       if (m_pBuffer[i] == 0) {
         FreeBuffers();
@@ -102,6 +106,7 @@ bool Display::SetPicture(unsigned src_w, unsigned src_h, unsigned x, unsigned y,
       CleanAndInvalidateDataCacheRange((uintptr)m_pBuffer[i], words * 4);
     }
     m_nBufferWords = words;
+    m_nShown = m_nQueued = m_nBack = 0;
     m_bFlipPending = false;
     m_Plane.bus_address = 0;   // nothing drawn into the new buffers yet
   }
@@ -127,14 +132,24 @@ uint32_t *Display::BeginFrame(unsigned *pitch) {
   if (!m_bHavePicture) {
     return 0;
   }
-  // The back buffer was on screen until the frame after the last flip.
-  if (m_bFlipPending) {
-    if (m_Hvs.FrameCount() == m_nFlipCount &&
-        !WaitForFlip(m_nFlipCount) && !m_bTimedOut) {
+  NoteFlip();
+  if (m_nBuffers < 3 && m_bFlipPending) {
+    // Two buffers: the other one is on screen until the frame after the
+    // last flip.
+    if (!WaitForFlip(m_nFlipCount) && !m_bTimedOut) {
       m_bTimedOut = true;
       CLogger::Get()->Write(FromDisplay, LogWarning, "The HVS has stopped (display off?)");
     }
+    m_nShown = m_nQueued;
     m_bFlipPending = false;
+  }
+  // A buffer neither on screen nor waiting to be: with three there always
+  // is one, so a late frame doesn't wait for the vertical blank.
+  for (unsigned i = 0; i < m_nBuffers; i++) {
+    if (i != m_nShown && !(m_bFlipPending && i == m_nQueued)) {
+      m_nBack = i;
+      break;
+    }
   }
   *pitch = m_nPitch;
   return m_pBuffer[m_nBack];
@@ -148,20 +163,41 @@ void Display::EndFrame(bool wait_vsync) {
   CleanAndInvalidateDataCacheRange((uintptr)buffer,
                                    (size_t)m_nPitch * m_Plane.src_height * 4);
   m_Plane.bus_address = (uint32_t)BUS_ADDRESS((uintptr)buffer);
+  // A buffer queued before may have reached the screen while this one was
+  // drawn: it is the one on screen then, not free.
+  NoteFlip();
   unsigned now = m_Hvs.FrameCount();
   if (!m_Hvs.Show(&m_Plane)) {
     return;
   }
-  // The frame being composed now still shows the other buffer; from the
-  // next one on, this one. So the other is free once the count moves on.
+  // The frame being composed now still shows the buffer before; from the
+  // next one on, this one (a buffer queued before and never shown is just
+  // free again).
+  //
+  // Late: a vertical blank has passed since the last EndFrame() was done,
+  // the one this frame was for. It is shown at the next one without waiting
+  // for it, or it would take two frames' time. Each frame still has a blank
+  // of its own, waited for or passed, so they never go faster than the
+  // display. (BMDOS counts from the last frame queued; frames that all take
+  // a little too long then wait every second time.)
+  const bool late = now != m_nPaceCount;
+  m_nQueued = m_nBack;
   m_bFlipPending = true;
   m_nFlipCount = now;
-  if (wait_vsync) {
+  if (wait_vsync && !late) {
     if (WaitForFlip(now)) {
+      m_nShown = m_nQueued;
       m_bFlipPending = false;
     }
   }
-  m_nBack ^= 1;
+  m_nPaceCount = m_Hvs.FrameCount();
+}
+
+void Display::NoteFlip(void) {
+  if (m_bFlipPending && m_Hvs.FrameCount() != m_nFlipCount) {
+    m_nShown = m_nQueued;
+    m_bFlipPending = false;
+  }
 }
 
 // Circle's tasks (the network, Wi-Fi, the web UI) only run when core 1
@@ -212,6 +248,7 @@ void Display::Reinstall(void *param) {
   } else {
     display->m_Hvs.Show(0);
   }
+  display->m_nShown = display->m_nQueued;
   display->m_bFlipPending = false;
 }
 

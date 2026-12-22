@@ -16,6 +16,7 @@ couple of seconds and can be switched off at any time.
 | `config.kegs`    | KEGS's settings: the disks in each drive, the ROM, speed, joystick, the IIgs's battery RAM (written by KEGS) |
 | `roms/`          | The IIgs or IIe ROM: you supply it (see ROMs)               |
 | `disks/`         | For your disk images (any folder works)                     |
+| `screencaptures/` | Screen captures (made by the first one)                    |
 | `firmware/`      | Wi-Fi firmware                                              |
 
 KEGS writes to disk images as the emulated machine writes to its disks, and
@@ -76,7 +77,7 @@ the disk has started.
 
 ## USB sticks
 
-Disk images can also be on USB sticks (FAT32 or FAT16, up to three). While
+Disk images can also be on USB sticks (FAT32, FAT16 or exFAT, up to three). While
 one is plugged in, the card's top folder in KEGS's file browser (F4) has a
 folder for it: **USB:** for the first stick plugged in, then **USB2:** and
 **USB3:**. Go into it to choose an image on the stick; **..** at its top
@@ -107,7 +108,7 @@ or D-pad move, **Return** or **A** chooses.
 | Machine        | Apple IIgs with ROM 3, IIgs with ROM 01, or Apple IIe: those there are ROMs for (see ROMs). Choosing one starts it |
 | Video          | The monitor (colour, or a black and white, green or amber monochrome one), the screen size (smaller for a TV that cuts off the edges), the frame lock, the resolution (Pi 5), the CRT effect and its curvature, smooth scaling, and the disk activity light |
 | Sound          | The volume, and HDMI or the headphone jack |
-| Network        | Ethernet or Wi-Fi, the web UI (see below) |
+| Network        | Ethernet or Wi-Fi, the web UI, the time zone and clock, FujiNet (see below) |
 | About          | Versions, the ROM, display and network |
 | Reboot, Shut Down | Restart BMApple2, or halt the Pi. Shut Down also from a keyboard's power key: Fn+F10 on a Pi 400, which switches off; Fn+F10 starts it again |
 
@@ -119,6 +120,7 @@ the next boot. KEGS keeps its own in `config.kegs`.
 | PC key                 | Apple                                         |
 |------------------------|-----------------------------------------------|
 | F10                    | BMApple2's menu                               |
+| Print Screen, Shift+F10 | Save a screen capture                        |
 | F4                     | KEGS's settings                               |
 | Ctrl+F12               | Reset                                         |
 | Windows (Command on a Mac keyboard), F1 | Open Apple (Command)         |
@@ -131,6 +133,14 @@ the next boot. KEGS keeps its own in `config.kegs`.
 | Pause                  | F15                                           |
 | Caps Lock              | Caps Lock, which locks as the Apple's does: press it once for capitals (the keyboard's Caps Lock light comes on), again to let it go |
 | Insert                 | Help                                          |
+
+Print Screen, or Shift+F10 on a keyboard without it, saves the Apple's
+picture as a PNG file in the card's `screencaptures` folder, and shows its
+name. The files are numbered, and named after the 5.25" disk in drive 1, or
+the 3.5" or hard disk if there is none: `000012-lode-runner.png`. The
+picture is as KEGS draws it, in the monitor's colours, without the disk
+activity line, messages or CRT effects. The web UI can take, show and
+download them too.
 
 The other keys are where they are on an Apple keyboard. The IIgs reads the
 keyboard itself, in its own layout (its Control Panel chooses one).
@@ -249,8 +259,10 @@ The web UI has:
   throttling warnings and free space on the card. Buttons to **Restart**
   the Apple (as switching it off and on), **Reboot** BMApple2, **Shut
   Down** (the Pi halts; switch it off, then on again to restart; a Pi 400
-  switches itself off, and its power key starts it again), and **Disable
-  Web UI** until the next reboot.
+  switches itself off, and its power key starts it again), **Take Screen
+  Capture**, and **Disable Web UI** until the next reboot.
+- **Screen Captures**: the pictures in `screencaptures`, as a list or a
+  gallery, to look at, download and delete.
 - **Files**: browse the SD card and USB sticks (a button for each drive
   while a stick is plugged in; reload the page after plugging one in);
   upload (or drag and drop) files into a folder, download, rename, delete, and create folders. Clicking a disk
@@ -274,7 +286,11 @@ The network also sets the Pi's clock, so files saved on the card get the
 right date and time. Choose your time zone in the menu (Network, *Time
 Zone*), or set `timezone` to your offset from UTC in minutes, for example
 `timezone=600` for UTC+10 or `timezone=330` for UTC+5:30. (The IIgs keeps
-its own clock, set in its Control Panel.)
+its own clock, set in its Control Panel.) If the time can't be looked up at
+first, BMApple2 tries again every 15 seconds for two minutes, then every 5
+minutes. The Network menu shows the clock (local time, 24-hour), or *Not
+set* with how long until the next try; *Sync Time Now* looks it up again at
+once.
 
 ### Calling BBSes: the virtual modem
 
@@ -390,7 +406,7 @@ settings (F4) and `config.kegs` instead.
 | `sound`             | `0`, `1`                     | `1`      | Sound on or off |
 | `volume`            | 0 to 100                     | `100`    | Sound volume (a IIgs's Control Panel has its own too) |
 | `audio_out`         | `auto`, `hdmi`, `headphones` | `auto`   | Where the sound goes (`auto`: HDMI, or the headphone jack if the display takes no sound) |
-| `audio_buffer_ms`   | 20 to 500                    | `60`     | Sound buffer; raise it if the sound breaks up |
+| `audio_buffer_ms`   | 20 to 500 (at least 32 on a Pi 4, 40 on a Pi 5) | `60`     | Sound buffer; raise it if the sound breaks up |
 | `gpio_joysticks`    | `0`, `1`                     | `0`      | Joysticks on the GPIO header |
 | `pad_keys`          | `0`, `1`                     | `0`      | The gamepads' X and Y type Space and Return rather than being buttons 0 and 1 (see Joysticks) |
 | `enable_logging`    | `off`, `uart`, `file`        | `off`    | Where the log goes (see Logging) |
@@ -401,6 +417,7 @@ settings (F4) and `config.kegs` instead.
 | `fujinet`           | `0`, `1`                     | `0`      | Let a FujiNet-PC connect, and boot slot 7 from it (see FujiNet) |
 | `fujinet_port`      | port number                  | `1985`   | The port FujiNet-PC connects to |
 | `fujinet_wait`      | seconds                      | `15`     | How long booting slot 7 waits for FujiNet to connect |
+| `task_time_us`      | microseconds                 | `1000` (Pi 4, 5), `0` | The least time the network and web UI get each frame; `0` gives them one turn a frame |
 | `usbpowerdelay`     | milliseconds                 | Circle's | Circle: wait for USB devices to power up (by default 300 ms, 510 ms behind a hub) |
 
 A IIgs also has its own volume, in its Control Panel; a IIe has none, so

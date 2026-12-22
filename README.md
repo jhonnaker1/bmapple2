@@ -89,6 +89,7 @@ The Pi 4's 3D GPU, the Pi 5 and the Pi Zero come from BMA800XL 1.2.0 to
 | Key                       | Does                                            |
 |---------------------------|-------------------------------------------------|
 | F10                       | BMApple2's menu                                 |
+| Print Screen, or Shift+F10 | Save a screen capture                          |
 | F4                        | KEGS's settings: disks, ROM, speed, joystick    |
 | Ctrl+F12                  | Reset                                           |
 | Windows / Command, or F1  | Open Apple (Command)                            |
@@ -136,9 +137,11 @@ src/port/snddrv.c          KEGS's sound output
 src/port/joystick.c        Gamepads and GPIO joysticks as the Apple II's joystick
 src/port/keymap.c          USB keys to Apple Desktop Bus key codes
 src/port/menu.c, osd.c     The menu, drawn in the Apple II's font
+src/port/screen_capture.c  PNG screen captures
 src/port/usbsticks.c       USB sticks in KEGS's file browser (with fswrap.c)
 src/port/kegs.mk           KEGS's source list
 third_party/kegs           KEGS (submodule)
+third_party/zlib           zlib's compression, for the screen captures
 third_party/circle-stdlib  Circle and newlib (submodule)
 src/av/                    Shared Pi 4/5 video, ARM scaling / CRT shader and sound
 src/v3d/                   Shared Pi 4/5 GPU driver and CRT rendering

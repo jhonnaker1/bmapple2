@@ -26,8 +26,8 @@
 //
 // The firmware's live lists (on both channels) are read first, so that
 // BMApple2's display list words, prefetch buffer and line buffer stay
-// clear of the memory they use. Display list memory used: 88 words from
-// 3072 (or 2048, or 1024): two kernels, then two list slots used in turn,
+// clear of the memory they use. Display list memory used: 120 words from
+// 3072 (or 2048, or 1024): two kernels, then three list slots,
 // so the list being shown is never written to.
 //
 
@@ -111,8 +111,15 @@ private:
   unsigned m_nFirmwarePitch;
   unsigned m_nRegion;          // BMApple2's display list memory (words)
   unsigned m_nKernelSmooth, m_nKernelSharp;
-  unsigned m_nSlot[2];
-  unsigned m_nNextSlot;        // list slot written next: 0 or 1
+  // Three list slots: the one the HVS is showing, one it takes at the next
+  // frame, and one to write. With two, a second Show() before the next
+  // frame wrote over the list being shown (flicker), and late frames are
+  // shown without waiting for one.
+  enum { Slots = 3, NoSlot = Slots };
+  unsigned m_nSlot[Slots];
+  unsigned m_nActiveSlot;      // being shown, or NoSlot (the firmware's)
+  unsigned m_nPendingSlot;     // taken at the next frame, or NoSlot
+  unsigned m_nPendingCount;    // the frame count after it was written
   bool m_bAttached;
 
   // What the firmware's live lists use: display list words, prefetch

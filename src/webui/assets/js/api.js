@@ -64,6 +64,12 @@ export const reboot = () => post("/api/reboot", { headers: WEB_HEADER });
 export const shutdown = () => post("/api/shutdown", { headers: WEB_HEADER });
 export const hardReset = () => post("/api/reset");
 export const disableWebUi = () => post("/api/webui/disable");
+export async function takeScreenCapture() {
+  const r = await check(await fetch("/api/screen-capture", {
+    method: "POST", headers: WEB_HEADER,
+  }));
+  return r.text();
+}
 
 // ---- files ----
 

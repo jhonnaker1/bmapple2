@@ -46,7 +46,7 @@ static const unsigned char usage_to_adb[256] = {
 	[0x40] = 0x62, /* F7 */  [0x41] = 0x64, /* F8 */  [0x42] = 0x65, /* F9 */
 	/* F10 is BMApple2's menu (platform.c). */
 	[0x44] = 0x67, /* F11 */ [0x45] = 0x6f, /* F12: KEGS's Reset */
-	[0x46] = 0x69, /* Print Screen: F13 */
+	/* Print Screen is a screen capture (platform.c). */
 	[0x48] = 0x71, /* Pause: F15 */
 	[0x49] = 0x72, /* Insert: Help */  [0x4a] = 0x73, /* Home */
 	[0x4b] = 0x74, /* Page Up */    [0x4c] = 0x75, /* Delete (forward) */
@@ -76,7 +76,7 @@ static const unsigned char usage_to_adb[256] = {
    zero entry can't mean "none"). */
 static int has_code(int usage)
 {
-	return (usage >= 0x04 && usage <= 0x42) || (usage >= 0x44 && usage <= 0x46)
+	return (usage >= 0x04 && usage <= 0x42) || (usage >= 0x44 && usage <= 0x45)
 	    || (usage >= 0x48 && usage <= 0x64) || usage == 0x67
 	    || (usage >= 0xe0 && usage <= 0xe7);
 }

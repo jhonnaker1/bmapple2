@@ -50,6 +50,7 @@
 #include "webui_fs.h"
 #include "webui_http.h"
 #include "webui_machine.h"
+#include "../port/screen_capture.h"
 
 #include <circle/bcmpropertytags.h>
 #include <circle/logger.h>
@@ -648,6 +649,36 @@ boolean HandleConnection(CSocket *socket, const CIPAddress &client_ip,
                  (unsigned) strlen(ok));
     CLogger::Get()->Write(WEBUI_LOG, LogNotice,
                           "Hard reset requested via web UI");
+    return FALSE;
+  }
+
+  if (is_post && strcmp(target, "/api/screen-capture") == 0) {
+    if (!HasHeader(request, "x-bmapple2-web:")) {
+      SendText(socket, 403, "Forbidden", "missing X-BMApple2-Web header\n");
+      return FALSE;
+    }
+    if (!bmapple2_request_screen_capture()) {
+      SendText(socket, 409, "Conflict", "a screen capture is already in progress\n");
+      return FALSE;
+    }
+    char name[BMAPPLE2_CAPTURE_FILENAME_MAX];
+    const u64 start = CTimer::GetClockTicks64();
+    bmapple2_capture_result result;
+    do {
+      bool timeout = CTimer::GetClockTicks64() - start >= 5 * CLOCKHZ;
+      result = bmapple2_screen_capture_result(name, timeout);
+      if (result == BMAPPLE2_CAPTURE_PENDING)
+        CScheduler::Get()->MsSleep(20);
+    } while (result == BMAPPLE2_CAPTURE_PENDING);
+    if (result == BMAPPLE2_CAPTURE_SAVED) {
+      SendText(socket, 200, "OK", name);
+    } else if (result == BMAPPLE2_CAPTURE_TIMED_OUT) {
+      SendText(socket, 504, "Gateway Timeout",
+               "screen capture timed out; check the Screen Captures list\n");
+    } else {
+      SendText(socket, 500, "Internal Server Error",
+               "could not save the screen capture; see the emulator log\n");
+    }
     return FALSE;
   }
 

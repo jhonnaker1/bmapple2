@@ -19,7 +19,7 @@
 //
 // Modified for BMApple2.
 //
-// The Pi 5's direct display driver's picture: two 32-bit pixel buffers,
+// The Pi 5's direct display driver's picture: three 32-bit pixel buffers,
 // shown in turn as one HVS plane, scaled to its place on the screen by the
 // BCM2712's HVS (hvs.h). BMApple2 draws a frame into the buffer not on
 // screen, then flips. The same interface as the Pi 4's (src/kms/pi4/).
@@ -76,11 +76,16 @@ public:
   bool SetPicture(unsigned src_w, unsigned src_h, unsigned x, unsigned y,
                   unsigned w, unsigned h, bool nearest);
 
-  // The buffer to draw the next frame into (waits until it is off the
-  // screen), PITCH pixels per line; 0 if there is no picture.
+  // The buffer to draw the next frame into (off the screen; waits for one
+  // only if there are just two), PITCH pixels per line; 0 if there is no
+  // picture.
   uint32_t *BeginFrame(unsigned *pitch);
-  // Shows it from the next frame on; with WAIT_VSYNC, waits until it is.
+  // Shows it from the next frame on; with WAIT_VSYNC, waits until it is,
+  // unless this frame is late already.
   void EndFrame(bool wait_vsync);
+  // How many buffers there are: 3, so that a frame can be drawn while the
+  // last one waits for the vertical blank, or 2 if 3 don't fit.
+  enum { MaxBuffers = 3 };
 
   // Switches the video mode to run at FPS frames a second, if it can (see
   // modeset.h), at 1920x1080 or 1280x720 if LINES is 1080 or 720 and the
@@ -103,6 +108,8 @@ private:
   uint64_t HvsAddress(const uint32_t *buffer) const;
   // As Hvs::WaitForChange(), running Circle's tasks while it waits.
   bool WaitForFlip(unsigned from);
+  // Notes the queued buffer as on screen once the frame count has moved on.
+  void NoteFlip(void);
   // Puts the picture's display list back (after the channel restarts).
   static void Reinstall(void *param);
 
@@ -114,12 +121,16 @@ private:
   unsigned m_nFramebufferPitch;
   bool m_bPool;              // the buffers are in the framebuffer
   uint64_t m_nPoolAddress;   // the framebuffer's start, as the HVS sees it
-  uint32_t *m_pBuffer[2];
+  uint32_t *m_pBuffer[MaxBuffers];
+  unsigned m_nBuffers;       // allocated: 2 or 3
   unsigned m_nPitch;         // pixels
   unsigned m_nBufferWords;   // allocated, per buffer
-  unsigned m_nBack;          // buffer drawn next
-  bool m_bFlipPending;       // the back buffer is on screen until...
+  unsigned m_nBack;          // buffer drawn into last (BeginFrame())
+  unsigned m_nShown;         // buffer on screen
+  unsigned m_nQueued;        // buffer shown last (EndFrame())...
+  bool m_bFlipPending;       // ...not on screen until...
   unsigned m_nFlipCount;     // ...the frame count moves on from this
+  unsigned m_nPaceCount;     // the count when the last EndFrame() was done
   Plane m_Plane;
   bool m_bHavePicture;
   bool m_bTimedOut;

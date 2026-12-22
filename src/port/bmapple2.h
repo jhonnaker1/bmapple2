@@ -25,7 +25,7 @@ enum {
 	USAGE_TAB = 0x2b, USAGE_SPACE = 0x2c,
 	USAGE_CAPS_LOCK = 0x39,
 	USAGE_F1 = 0x3a, USAGE_F4 = 0x3d, USAGE_F10 = 0x43, USAGE_F11 = 0x44,
-	USAGE_F12 = 0x45,
+	USAGE_F12 = 0x45, USAGE_PRINT_SCREEN = 0x46,
 	USAGE_PAUSE = 0x48, USAGE_HOME = 0x4a, USAGE_PAGEUP = 0x4b,
 	USAGE_DELETE = 0x4c, USAGE_END = 0x4d, USAGE_PAGEDOWN = 0x4e,
 	USAGE_RIGHT = 0x4f, USAGE_LEFT = 0x50, USAGE_DOWN = 0x51, USAGE_UP = 0x52,
@@ -35,12 +35,19 @@ enum {
 };
 
 /* KEGS keeps the function keys (F1 Command, F2 Option, F3 Escape, F4 its
-   configuration screen, F6 speed, Ctrl+F12 Reset); F10 is free. */
+   configuration screen, F6 speed, Ctrl+F12 Reset); F10 is free. Shift+F10 and
+   Print Screen take a screen capture. */
 #define KEY_MENU   USAGE_F10
 
 /* platform.c */
 void bmapple2_main(void);
 const char *bmapple2_sd_root(void);
+/* NAME in the card's DIR folder ("" for the card's top folder). */
+void bmapple2_card_path(char *path, size_t size, const char *dir, const char *name);
+/* For the screen captures (screen_capture.c): the picture (freed by the
+   caller), and the path of the disk they are named after, or NULL. */
+uint32_t *bmapple2_capture_picture(int *w, int *h);
+const char *bmapple2_capture_source(void);
 /* The emulator's frame buffer, for the on-screen display. */
 uint16_t *bmapple2_framebuffer(int *pitch_px);
 /* Shows the on-screen display's 640x460 area (TRUE) or the emulator's

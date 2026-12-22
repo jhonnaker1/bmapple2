@@ -465,6 +465,52 @@ else
     fail timezone "timezone=345 not in bmapple2.cfg"
 fi
 
+echo "The Network page's clock"
+# Menu, Network, Sync Time Now (nine down from Network), a screenshot,
+# Return, a screenshot: the clock line shows "(syncing)" by itself.
+clock_keys() {
+    local f=120 k script=""
+    for k in F10 DOWN DOWN DOWN DOWN DOWN DOWN ENTER DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN; do
+        eval "k=\$$k"
+        script="$script$f key $k 1\n$((f + 1)) key $k 0\n"
+        f=$((f + 10))
+    done
+    printf '%s' "${script}$((f + 20)) shot before.ppm\n$((f + 21)) key $ENTER 1\n$((f + 22)) key $ENTER 0\n$((f + 50)) shot after.ppm\n$((f + 60)) quit\n"
+}
+BMAPPLE2_IP=192.168.1.50 run clock 60 "$TESTROMS" "network=wifi" "$(clock_keys)"
+differ clock before after
+
+echo "Screen captures (Print Screen, Shift+F10, and the web UI's)"
+mkdir -p "$OUT/capture/screencaptures" "$OUT/capture/disks"
+echo other > "$OUT/capture/screencaptures/000007-other-game.png"
+python3 -c "open('$OUT/capture/disks/My Game (Disk 1).dsk', 'wb').write(bytes(143360))"
+run capture 60 "$TESTROMS" "" "300 shot clean.ppm\n300 key 0x46 1\n302 key 0x46 0\n330 key 0xe1 1\n332 key $F10 1\n334 key $F10 0\n336 key 0xe1 0\n360 run ./disks/My Game (Disk 1).dsk\n400 webui capture\n400 capture-result\n400 webui capture\n405 capture-result\n420 key $F10 1\n421 key $F10 0\n440 webui capture\n450 capture-result\n460 quit\n"
+check_log capture "Screen capture saved: .*/screencaptures/000008-apple-iie\.png" "Print Screen, numbered after the highest there"
+check_log capture "Screen capture saved: .*/screencaptures/000009-apple-iie\.png" "Shift+F10, the next one"
+check_log capture "screen capture result: pending" "the web UI waits for the file"
+check_log capture "screen capture request: busy" "one web UI request at a time"
+check_log capture "screen capture result: 000010-my-game-disk-1\.png" "the web UI gets the name, with the disk's"
+check_log capture "screen capture result: 000011-my-game-disk-1\.png" "one while the menu is open"
+run capturegreen 60 "$TESTROMS" "monitor=green" "300 shot clean.ppm\n300 key 0x46 1\n302 key 0x46 0\n330 quit\n"
+for t in capture/000008 capturegreen/000001; do
+    if python3 "$HERE/check_png.py" "$OUT/${t%/*}/screencaptures/${t#*/}-apple-iie.png" "$OUT/${t%/*}/clean.ppm"; then
+        pass "${t%/*}: the PNG is the Apple's picture"
+    else
+        fail "${t%/*}" "wrong PNG (see out/${t%/*}/screencaptures)"
+    fi
+done
+if [ "$(cat "$OUT/capture/screencaptures/000007-other-game.png")" = other ]; then
+    pass "capture: files already there are left alone"
+else
+    fail capture "000007-other-game.png was changed"
+fi
+mkdir -p "$OUT/capturefail"
+touch "$OUT/capturefail/screencaptures"
+run capturefail 60 "$TESTROMS" "" '300 webui capture\n300 capture-result timeout\n310 webui capture\n320 capture-result\n330 quit\n'
+check_log capturefail "screen capture result: timed out" "the web UI can give up"
+check_log capturefail "screen capture result: failed" "the web UI hears of a failure"
+check_log capturefail "Screen capture: cannot open" "a failure is logged"
+
 echo "Monitors"
 # Every lit pixel of a green monitor is green (red and blue the same, and
 # less than green); amber is red, then green, no blue; white is grey.

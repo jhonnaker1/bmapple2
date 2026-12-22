@@ -15,6 +15,7 @@ image for a drive (slot 7 for hard disks, 5 for 3.5", 6 for 5.25"). They
 are remembered in config.kegs. Or start one from the web UI.
 
   F10           BMApple2's menu       F4            KEGS settings (disks, ROM)
+  Print Screen  Screen capture        Shift+F10     Screen capture
   Ctrl+F12      Reset                 F6            Speed
   Windows/Cmd   Open Apple            Alt           Option (Solid Apple)
   F1, F2        Open Apple, Option    F3            Escape

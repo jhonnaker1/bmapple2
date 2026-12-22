@@ -174,6 +174,7 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/port/scc_socket_driver.c` | KEGS's virtual modem, changed for Circle's sockets and dialling in the background (marked `BMAPPLE2`) |
 | `src/port/smartport.c`       | KEGS's slot 7 SmartPort, with a FujiNet's devices added (marked `BMAPPLE2`) |
 | `src/port/fujinet.c`         | A FujiNet-PC's devices over the network ("SmartPort over SLIP") |
+| `src/port/screen_capture.c`  | PNG screen captures                         |
 | `src/port/fswrap.c`          | `stat()` of the SD card's root, which FatFs can't do (`--wrap=stat`) |
 | `src/port/posix_extra.c`     | waitpid() for newlib                        |
 | `src/port/compat/`           | Empty stand-ins for headers newlib lacks    |
@@ -181,6 +182,7 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/patches/`               | Changes applied to Circle by `make_all.sh`  |
 | `sdcard/`                    | Files for the SD card                       |
 | `third_party/kegs`           | KEGS (submodule)                            |
+| `third_party/zlib`           | zlib's compression, for the screen captures (see its `UPDATING.md`) |
 | `third_party/circle-stdlib`  | Circle and newlib (submodule)               |
 | `src/av/`                    | Shared Pi 4/5 video, ARM scaling / CRT shader and sound |
 | `src/v3d/`                   | Shared Pi 4/5 GPU driver and CRT rendering  |
@@ -188,5 +190,5 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/kms/pi4/`               | Pi 4 direct display driver and PHY          |
 | `src/kms/pi5/`               | Pi 5 direct display driver and PHY          |
 | `tools/hostsim`              | PC test harness                             |
-| `tools/pi4scaler`            | PC test of shared Pi 4/5 ARM scaling and CRT rendering |
-| `tools/pi4kms`               | PC test of Pi 4/5 display driver calculations |
+| `tools/pi4scaler`            | PC test of shared Pi 4/5 ARM scaling and CRT rendering, and the picture's place on the display |
+| `tools/pi4kms`               | PC test of Pi 4/5 display driver calculations and frame pacing |

@@ -19,7 +19,7 @@
 //
 // Modified for BMApple2.
 //
-// The direct display driver's picture: two 32-bit pixel buffers in the
+// The direct display driver's picture: three 32-bit pixel buffers in the
 // ARM's memory, shown in turn as one HVS plane, scaled to its place on the
 // screen by the HVS (hvs.h). BMApple2 draws a frame into the buffer not
 // on screen, then flips.
@@ -65,11 +65,16 @@ public:
   bool SetPicture(unsigned src_w, unsigned src_h, unsigned x, unsigned y,
                   unsigned w, unsigned h, bool nearest);
 
-  // The buffer to draw the next frame into (waits until it is off the
-  // screen), PITCH pixels per line; 0 if there is no picture.
+  // The buffer to draw the next frame into (neither on the screen nor waiting
+  // to be), PITCH pixels per line; 0 if there is no
+  // picture.
   uint32_t *BeginFrame(unsigned *pitch);
-  // Shows it from the next frame on; with WAIT_VSYNC, waits until it is.
+  // Shows it from the next frame on; with WAIT_VSYNC, waits until it is,
+  // unless this frame is late already.
   void EndFrame(bool wait_vsync);
+  // How many buffers there are: 3, so that a frame can be drawn while the
+  // last one waits for the vertical blank.
+  enum { MaxBuffers = 3 };
 
   // Stage 2: switches the video mode to run at FPS frames a second, if it
   // can (see modeset.h). AUDIO_FS is the HDMI sound's sample rate. True if
@@ -87,18 +92,24 @@ private:
   void FreeBuffers(void);
   // As Hvs::WaitForChange(), running Circle's tasks while it waits.
   bool WaitForFlip(unsigned from);
+  // Notes the queued buffer as on screen once the frame count has moved on.
+  void NoteFlip(void);
   // Puts the picture's display list back (after the channel restarts).
   static void Reinstall(void *param);
 
   Hvs m_Hvs;
   ModeSetter m_ModeSetter;
   bool m_bAttached;
-  uint32_t *m_pBuffer[2];
+  uint32_t *m_pBuffer[MaxBuffers];
+  unsigned m_nBuffers;       // allocated
   unsigned m_nPitch;         // pixels
   unsigned m_nBufferWords;   // allocated, per buffer
-  unsigned m_nBack;          // buffer drawn next
-  bool m_bFlipPending;       // the back buffer is on screen until...
+  unsigned m_nBack;          // buffer drawn into last (BeginFrame())
+  unsigned m_nShown;         // buffer on screen
+  unsigned m_nQueued;        // buffer shown last (EndFrame())...
+  bool m_bFlipPending;       // ...not on screen until...
   unsigned m_nFlipCount;     // ...the frame count moves on from this
+  unsigned m_nPaceCount;     // the count when the last EndFrame() was done
   Plane m_Plane;
   bool m_bHavePicture;
   bool m_bTimedOut;

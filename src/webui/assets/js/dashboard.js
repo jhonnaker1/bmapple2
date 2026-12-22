@@ -291,12 +291,33 @@ async function disableWebUi() {
     "reboot unless disabled in the Network menu.";
 }
 
+async function takeScreenCapture() {
+  const button = $("qa-capture");
+  const message = $("action-msg");
+  button.disabled = true;
+  message.className = "msg";
+  message.textContent = "Taking screen capture…";
+  try {
+    const name = await api.takeScreenCapture();
+    const link = document.createElement("a");
+    link.href = "#/screen-captures";
+    link.textContent = "Screen Captures";
+    message.replaceChildren("Saved " + name + ". View ", link, ".");
+  } catch (e) {
+    message.className = "msg err";
+    message.textContent = "Screen capture failed — " + e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 export function initDashboard() {
   $("qa-reboot").addEventListener("click", doReboot);
   $("nav-reboot").addEventListener("click", doReboot);
   $("qa-shutdown").addEventListener("click", doShutdown);
   $("nav-shutdown").addEventListener("click", doShutdown);
   $("qa-reset").addEventListener("click", doHardReset);
+  $("qa-capture").addEventListener("click", takeScreenCapture);
   $("qa-disable").addEventListener("click", disableWebUi);
 
   document.addEventListener("visibilitychange", () => {

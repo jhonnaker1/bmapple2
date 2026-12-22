@@ -40,7 +40,8 @@
  *   <frame> mouse <dx> <dy> <buttons>  the mouse moves (buttons: bit 0 left)
  *   <frame> shot <file.ppm>        save the visible screen
  *   <frame> audio                  print audio statistics
- *   <frame> webui <reboot|coldstart>  a request from the web UI
+ *   <frame> webui <reboot|coldstart|capture>  a request from the web UI
+ *   <frame> capture-result [timeout]  what the web UI gets for its capture
  *   <frame> run <path>             the web UI starts a file
  *   <frame> quit                   end the test
  *
@@ -73,6 +74,7 @@
 #include <sys/stat.h>
 
 #include "../../src/host.h"
+#include "../../src/port/screen_capture.h"
 #include "live.h"
 
 /* src/port/fswrap.c is built in, with its __real_ calls going straight to
@@ -614,6 +616,17 @@ static void run_script(void)
 				bmapple2_request_power(0);
 			else if (strstr(line + n, "coldstart"))
 				bmapple2_request_coldstart();
+			else if (strstr(line + n, "capture"))
+				fprintf(stderr, "[sim] screen capture request: %s\n",
+				        bmapple2_request_screen_capture() ? "queued" : "busy");
+		} else if (strcmp(cmd, "capture-result") == 0) {
+			char name[BMAPPLE2_CAPTURE_FILENAME_MAX];
+			enum bmapple2_capture_result r =
+				bmapple2_screen_capture_result(name, strstr(line + n, "timeout") != NULL);
+			fprintf(stderr, "[sim] screen capture result: %s\n",
+			        r == BMAPPLE2_CAPTURE_SAVED ? name
+			        : r == BMAPPLE2_CAPTURE_FAILED ? "failed"
+			        : r == BMAPPLE2_CAPTURE_TIMED_OUT ? "timed out" : "pending");
 		} else if (strcmp(cmd, "audio") == 0) {
 			fprintf(stderr, "[sim] frame %ld: audio written %ld frames in %ld writes, "
 			        "queue before write min %.0f, after write max %.0f, underruns %ld, "
@@ -946,6 +959,29 @@ void host_network_status(char *text, unsigned size)
 		snprintf(text, size, "Wi-Fi %s", ip);
 	else
 		snprintf(text, size, "Off");
+}
+
+/* The network clock: the Mac's own, set, once the pretend network is on;
+   Sync Time Now shows "syncing" for two seconds. */
+static double clock_sync_until;
+
+enum host_clock_state host_clock_status(int *minute, unsigned *retry)
+{
+	char ip[32];
+	time_t now = time(NULL);
+	struct tm tm;
+	*retry = 0;
+	*minute = -1;
+	if (!host_network_address(ip, sizeof(ip)))
+		return HOST_CLOCK_OFF;
+	localtime_r(&now, &tm);
+	*minute = tm.tm_hour * 60 + tm.tm_min;
+	return host_time() < clock_sync_until ? HOST_CLOCK_SYNCING : HOST_CLOCK_IDLE;
+}
+
+void host_clock_sync(void)
+{
+	clock_sync_until = host_time() + 2.0;
 }
 
 /* BMAPPLE2_WIFI=1 pretends Wi-Fi is running, with a few networks around. */

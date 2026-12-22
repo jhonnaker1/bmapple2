@@ -88,8 +88,18 @@ static void write_frames(const int16_t *samples, unsigned n)
 void bmapple2_sound_open(void)
 {
 	unsigned ms = (unsigned) host_option_int("audio_buffer_ms", 60);
-	if (ms < 20)
-		ms = 20;
+	/* The Pi 5's HDMI sound plays 32 ms blocks and pads a short one with
+	   silence, so it breaks up below 40 ms, and the Pi 4's below 32 ms
+	   (BMA800XL 1.4.7). */
+#if defined(RASPPI) && RASPPI >= 5
+	const unsigned least = 40;
+#elif defined(RASPPI) && RASPPI == 4
+	const unsigned least = 32;
+#else
+	const unsigned least = 20;
+#endif
+	if (ms < least)
+		ms = least;
 	if (ms > 500)
 		ms = 500;
 	/* The output may run at another rate (the VideoCore's 44.1 kHz on the
