@@ -21,10 +21,10 @@
 // BASIC programs and profiles; the USB sticks, listed under Files in the
 // sidebar.
 //
-// Modified for BMApple2.
+// Modified for BMApple2: inserting disks without a restart.
 //
 // Files view: browse the SD card, upload, download, rename, delete, create
-// folders, autostart, and open the config-file editor. Each row has one
+// folders, autostart, insert disks and open the config-file editor. Each row has one
 // "Actions" button that opens a menu of what applies to that entry;
 // clicking the name does the most common one (open a folder, run, edit).
 //
@@ -34,6 +34,7 @@ import * as api from "./api.js";
 import { openEditor } from "./editor.js";
 import { toggleMenu } from "./menu.js";
 import { canRun } from "./machine.js";
+import { driveName, waitForDrive } from "./dashboard.js";
 
 // The SD card's volume; the USB sticks are "USB", "USB2" and "USB3".
 const SD_VOL = "SD";
@@ -141,6 +142,18 @@ function rowActions(e, path) {
   if (!e.dir && isRunnable(e.name)) {
     items.push({ label: runVerb(e.name), run: () => runFile(path, e.name) });
   }
+  if (!e.dir && isRunnable(e.name)) {
+    for (const slot of slotsFor(e)) {
+      if (slot === 7) {
+        items.push({ label: "Insert in slot 7 drive…", run: () => pickSlot7(path, e.name) });
+      } else {
+        for (const drive of [1, 2]) {
+          items.push({ label: "Insert in slot " + slot + " drive " + drive,
+                       run: () => insertDisk({ slot, drive }, path, e.name) });
+        }
+      }
+    }
+  }
   if (!e.dir && e.edit) {
     items.push({ label: "Edit…", run: () => editFile(path, e.name) });
   }
@@ -155,6 +168,18 @@ function rowActions(e, path) {
   return items;
 }
 
+// The slots an image can go in, by its size as Autostart tells them apart:
+// 5.25" disks in slot 6, 3.5" ones in slot 5 or as a hard disk in slot 7,
+// anything bigger in slot 7. A WOZ image can be of either size of disk.
+function slotsFor(e) {
+  if (extOf(e.name) === "woz") return [6, 5];
+  if (e.size <= 300 * 1024) return [6];
+  return e.size <= 900 * 1024 ? [5, 7] : [7];
+}
+
+// The row's Actions button, for slot 7's drives to open under.
+let actionsOwner = null;
+
 function actionsButton(e, path) {
   const items = rowActions(e, path);
   if (!items.length) return null;
@@ -164,7 +189,10 @@ function actionsButton(e, path) {
   b.title = "Actions for " + e.name;
   b.setAttribute("aria-haspopup", "menu");
   b.setAttribute("aria-expanded", "false");
-  b.addEventListener("click", () => toggleMenu(b, items));
+  b.addEventListener("click", () => {
+    actionsOwner = b;
+    toggleMenu(b, items);
+  });
   return b;
 }
 
@@ -353,6 +381,36 @@ async function runFile(path, name) {
     return;
   }
   $("fb-status").textContent = "Started " + name + ".";
+}
+
+// ---- insert (without restarting) ----
+
+// Slot 7's first drives in a second menu under the same Actions button,
+// opened after the click that chose it has finished.
+function pickSlot7(path, name) {
+  const button = actionsOwner;
+  const drives = [1, 2, 3, 4].map((drive) => ({
+    label: "Slot 7 drive " + drive,
+    run: () => insertDisk({ slot: 7, drive }, path, name),
+  }));
+  setTimeout(() => toggleMenu(button, drives), 0);
+}
+
+async function insertDisk(drive, path, name) {
+  const where = driveName(drive);
+  $("fb-status").className = "msg";
+  $("fb-status").textContent = "Inserting " + name + " in " + where + "…";
+  try {
+    await api.attachDisk(drive, fbVol, path);
+    if (!(await waitForDrive(drive, name))) {
+      showError(name + " didn't go in " + where + "; the log says why.");
+      return;
+    }
+  } catch (e) {
+    showError("Could not insert " + name + " in " + where + " — " + e.message);
+    return;
+  }
+  $("fb-status").textContent = "Inserted " + name + " in " + where + ".";
 }
 
 // ---- edit ----

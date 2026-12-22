@@ -33,6 +33,7 @@
 #include <stdint.h>
 
 #include "../host.h"
+#include "../profiles/profiles.h"
 #include "bmapple2.h"
 #include "osd.h"
 
@@ -673,7 +674,7 @@ static int machine_menu(void)
 
 void bmapple2_menu(void)
 {
-	enum { M_KEGS, M_RESET, M_RESTART, M_MACHINE, M_VIDEO, M_SOUND, M_NETWORK, M_ABOUT,
+	enum { M_KEGS, M_RESET, M_RESTART, M_MACHINE, M_VIDEO, M_SOUND, M_NETWORK, M_PROFILES, M_ABOUT,
 	       M_REBOOT, M_OFF };
 	static int sel = 0;
 	char title[48];
@@ -691,6 +692,7 @@ void bmapple2_menu(void)
 			{"Video", NULL, OSD_ITEM_SUBMENU, M_VIDEO},
 			{"Sound", NULL, OSD_ITEM_SUBMENU, M_SOUND},
 			{"Network", NULL, OSD_ITEM_SUBMENU, M_NETWORK},
+			{"Profiles", profiles_running()->name, OSD_ITEM_SUBMENU, M_PROFILES},
 			{"About", NULL, OSD_ITEM_SUBMENU, M_ABOUT},
 			{"", NULL, OSD_ITEM_LABEL, -1},
 			{"Reboot", NULL, 0, M_REBOOT},
@@ -711,6 +713,7 @@ void bmapple2_menu(void)
 		case M_VIDEO: video_menu(); break;
 		case M_SOUND: sound_menu(); break;
 		case M_NETWORK: network_menu(); break;
+		case M_PROFILES: bmapple2_profiles_menu(); break;
 		case M_ABOUT: about(); break;
 		case M_REBOOT:
 			if (osd_confirm("Reboot", "Reboot BMApple2?"))

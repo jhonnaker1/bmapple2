@@ -326,11 +326,17 @@ boolean IsEditableName(const char *name) {
          CiEqual(name, "bmapple2.cfg");
 }
 
-// The config files are editable only in the volume root.
+// The config files are editable only in the volume root, and a profile's own
+// (src/profiles/) in its folder, /profiles/<id>/.
 boolean IsEditablePath(const char *clean) {
   if (clean[0] != '/') return FALSE;
   const char *base = strrchr(clean, '/') + 1;
-  return base == clean + 1 && IsEditableName(base);
+  if (base == clean + 1) return IsEditableName(base);
+  if (strncmp(clean, "/profiles/", 10) != 0) return FALSE;
+  const char *id = clean + 10;
+  if (id >= base || strchr(id, '/') != base - 1) return FALSE;
+  return CiEqual(base, "profile.txt") || CiEqual(base, "config.kegs") ||
+         CiEqual(base, "bmapple2.cfg");
 }
 
 // Uploads must not clobber the boot configuration or the Wi-Fi firmware
@@ -1065,32 +1071,42 @@ void WebUiFsRename(CSocket *socket, const char *query) {
 
 // ---- autostart ----
 
-void WebUiFsAutostart(CSocket *socket, const char *query) {
+// The query's disk image, named as the emulator opens it, on its own core
+// and through stdio: with its volume ("SD:/disks/x.po", "USB:/disks/x.po").
+boolean WebUiFsResolveDisk(CSocket *socket, const char *query,
+                           char *volume_path, unsigned size) {
   char clean[560];
   if (ResolveTarget(socket, query, clean, sizeof(clean), TRUE) != 0) {
-    return;
+    return FALSE;
   }
   if (!IsAutostartable(clean)) {
-    webhttp::SendText(socket, 400, "Bad Request",
-                      "not an autostartable file type\n");
-    return;
+    webhttp::SendText(socket, 400, "Bad Request", "not a disk image\n");
+    return FALSE;
   }
 
   sd_info info;
   if (sd_stat_info(clean, &info) != SD_OK || info.is_dir) {
     webhttp::SendText(socket, 404, "Not Found", "no such file\n");
-    return;
+    return FALSE;
   }
 
-  // Runs later on the emulator core, through stdio, so it gets the path
-  // with its volume ("SD:/disks/x.po", "USB:/disks/x.po").
-  char volume_path[600];
   if ((unsigned) (clean[0] == '/'
-                      ? snprintf(volume_path, sizeof(volume_path), "%s:%s",
+                      ? snprintf(volume_path, size, "%s:%s",
                                  circle_get_disk_volume(), clean)
-                      : snprintf(volume_path, sizeof(volume_path), "%s", clean)) >=
-      sizeof(volume_path)) {
+                      : snprintf(volume_path, size, "%s", clean)) >= size) {
     webhttp::SendText(socket, 400, "Bad Request", "path too long\n");
+    return FALSE;
+  }
+  return TRUE;
+}
+
+void WebUiFsWriteJson(webhttp::CChunkedResponse *r, const char *s) {
+  JsonString(r, s);
+}
+
+void WebUiFsAutostart(CSocket *socket, const char *query) {
+  char volume_path[600];
+  if (!WebUiFsResolveDisk(socket, query, volume_path, sizeof(volume_path))) {
     return;
   }
   // Failures are only logged there.

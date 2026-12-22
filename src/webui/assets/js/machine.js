@@ -57,7 +57,7 @@ export const machineShortName = () => current.name.split(",")[0] || "machine";
 // Name for display.
 export const machineDisplayName = () => current.name || "machine";
 
-// The emulator's settings file, "/config.kegs".
+// The emulator's settings file, "/config.kegs" or the running profile's.
 export const mainSettingsFile = () => current.settings;
 
 // Whether Autostart accepts files with this extension.

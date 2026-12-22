@@ -47,6 +47,9 @@
 #include "bmapple2.h"
 #include "osd.h"
 #include "screen_capture.h"
+#include "web_media.h"
+#include "../profiles/profiles.h"
+#include "../settings.h"
 
 /* KEGS (protos.h declares them; the names are KEGS's). */
 extern int g_audio_enable;
@@ -218,6 +221,11 @@ int bmapple2_monitor(void)
 const char *bmapple2_monitor_name(int m)
 {
 	return m >= 0 && m < BMAPPLE2_MONITORS ? monitors[m].name : "";
+}
+
+const char *bmapple2_monitor_key(int m)
+{
+	return m >= 0 && m < BMAPPLE2_MONITORS ? monitors[m].key : "";
 }
 
 static void set_monitor(int m)
@@ -461,6 +469,9 @@ static void sync_files(void)
 
 /* ---- Starting ----------------------------------------------------------- */
 
+extern int g_config_kegs_update_needed;
+extern int g_config_kegs_auto_update;
+
 /* KEGS stops if config.kegs isn't there (it only writes one it has read),
    so a new card gets an empty one, as KEGS's own first run would write. */
 static void create_config(const char *path)
@@ -477,6 +488,40 @@ static void create_config(const char *path)
 	fprintf(f, "# KEGS configuration file version %s\n", g_kegs_version_str);
 	fclose(f);
 	printf("BMApple2: created %s\n", path);
+}
+
+/* The running profile's config.kegs, or NULL for Main's, in the card's top
+   folder. KEGS is always told that one, since it works from its folder (the
+   disks' paths may start there); fswrap.c gives it the profile's. */
+static char profile_config[300];
+static const char *config_instead;
+
+const char *bmapple2_kegs_config_file(void)
+{
+	return config_instead;
+}
+
+static void profile_config_path(const char *id, char *path, size_t size)
+{
+	char file[PROFILES_MAX_PATH_LEN];
+	profiles_path(id, KEGS_CONFIG_FILE, file, sizeof(file));
+	bmapple2_card_path(path, size, "", file + 1);
+}
+
+/* Writes KEGS's settings and disks, as they are now, as profile ID's
+   config.kegs. Returns 0 if it can't. */
+int bmapple2_save_config_to_profile(const char *id)
+{
+	const char *running = config_instead;
+	int needed = g_config_kegs_update_needed;
+	char path[300];
+	struct stat st;
+	profile_config_path(id, path, sizeof(path));
+	config_instead = path;
+	config_write_config_kegs_file(0);
+	config_instead = running;
+	g_config_kegs_update_needed = needed;
+	return stat(path, &st) == 0 && st.st_size > 0;
 }
 
 /* ---- Restarting -------------------------------------------------------------- */
@@ -526,7 +571,6 @@ static int boot_slot(const char *path)
    defaults if it is wrong). */
 extern byte *g_bram_ptr;
 extern int g_rom_version;
-extern int g_config_kegs_update_needed;
 #define BRAM_STARTUP_SLOT 0x28      /* 0 is "Scan" */
 
 /* Changes one battery RAM setting, checksum and all: going down from $FA,
@@ -579,6 +623,7 @@ static void autostart(const char *path)
 	printf("Web UI: starting %s from slot %d\n", path, slot);
 	for (s = 7; s > slot; s--)
 		iwm_eject_disk_by_num(s, 0);
+	bmapple2_eject_image(path);
 	insert_disk(slot, 0, path, 0, NULL, -1, 0);
 	if (slot == 6 && g_rom_version != 0) {
 		if (startup_slot_frames == 0)
@@ -639,6 +684,10 @@ static void handle_requests(void)
 		int power_off = request_power;
 		request_power = -1;
 		printf("%s\n", power_off ? "Shutting down" : "Rebooting");
+		/* A disk changed just now: KEGS only writes config.kegs as it
+		   runs, three times a second. */
+		if (g_config_kegs_auto_update && g_config_kegs_update_needed)
+			config_write_config_kegs_file(0);
 		sync_files();
 		/* Tell the far end (the modem's BBS) the connection is over; a
 		   reboot alone would leave it waiting. */
@@ -658,6 +707,7 @@ void bmapple2_idle(void)
 	bmapple2_feed_silence();
 	bmapple2_fujinet_poll();
 	bmapple2_do_captures();
+	bmapple2_media_requests();
 	if (now - last_sync_time >= 1.0) {
 		last_sync_time = now;
 		sync_files();
@@ -840,6 +890,15 @@ int bmapple2_machine(void)
 const char *bmapple2_machine_name(int machine)
 {
 	return machine >= 0 && machine < BMAPPLE2_MACHINES ? machines[machine].name : "none";
+}
+
+const char *bmapple2_machine_key_name(const char *key)
+{
+	int m;
+	for (m = 0; m < BMAPPLE2_MACHINES; m++)
+		if (strcmp(key, machines[m].key) == 0)
+			return machines[m].name;
+	return key;
 }
 
 int bmapple2_machine_available(int machine)
@@ -1033,10 +1092,18 @@ void bmapple2_main(void)
 	measure_refresh_rate();
 	update_sync_mode();
 
-	/* config.kegs (disks, settings) in the card's root; the ROM found. */
+	/* config.kegs (disks, settings) in the card's root, with a profile's
+	   used in its place; the ROM found. */
 	snprintf(cfg_path, sizeof(cfg_path), "%s%sconfig.kegs", bmapple2_sd_root(),
 	         bmapple2_sd_root()[strlen(bmapple2_sd_root()) - 1] == '/' ? "" : "/");
-	create_config(cfg_path);
+	if (profiles_running_is_main()) {
+		create_config(cfg_path);
+	} else {
+		profile_config_path(profiles_running()->id, profile_config, sizeof(profile_config));
+		create_config(profile_config);
+		config_instead = profile_config;
+		printf("BMApple2: profile %s, %s\n", profiles_running()->name, profile_config);
+	}
 	argv[argc++] = "bmapple2";
 	if (getenv("BMAPPLE2_KEGS_NOIGNHALT"))
 		argv[argc++] = "-noignhalt";
@@ -1143,6 +1210,7 @@ void bmapple2_main(void)
 			bmapple2_check_usb_sticks();
 			show_network_address();
 		}
+		bmapple2_media_requests();
 		handle_requests();
 	}
 }

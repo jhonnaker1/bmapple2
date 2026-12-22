@@ -161,7 +161,7 @@ EOF
 TESTROMS=$OUT/testroms
 
 # USB HID usages used below.
-F10=0x43 DOWN=0x51 ENTER=0x28 POWER=0x66
+F10=0x43 DOWN=0x51 ENTER=0x28 ESC=0x29 POWER=0x66
 
 echo "Sockets"
 # On the Pi the C library's socket calls hold its open files' lock while
@@ -444,6 +444,100 @@ if grep -q "^crt_shader=1" "$OUT/machineesc/bmapple2.cfg" 2>/dev/null; then
     pass "machineesc: the menu stays open"
 else
     fail machineesc "the menu closed (crt_shader=1 not in bmapple2.cfg)"
+fi
+
+echo "Disks from the web UI"
+# Put in and taken out without a restart, also while the menu is open; an
+# image is only ever in one drive, however its path is written.
+D=$OUT/webdisks
+mkdir -p "$D/disks"
+head -c 143360 /dev/zero > "$D/disks/one.dsk"
+head -c 143360 /dev/zero > "$D/disks/two.dsk"
+head -c 819200 /dev/zero > "$D/disks/big.po"
+head -c 4194304 /dev/zero > "$D/disks/hard.hdv"
+printf 's6d1 = disks/one.dsk\n' > "$D/config.kegs"
+run webdisks 60 "$TESTROMS" "" "100 drives\n110 insert 6 2 ./disks/two.dsk\n111 insert 5 1 ./disks/big.po\n112 insert 7 3 ./disks/hard.hdv\n120 drives\n130 insert 6 2 ./disks/one.dsk\n140 drives\n150 eject 7 3\n151 insert 6 1 ./disks/gone.dsk\n152 insert 6 3 ./disks/two.dsk\n160 drives\n170 key $F10 1\n171 key $F10 0\n180 eject 6 2\n200 drives\n220 key $DOWN 1\n221 key $DOWN 0\n230 shot menu.ppm\n240 key $F10 1\n241 key $F10 0\n300 quit\n"
+check_log webdisks "drives s5d1= s5d2= s6d1=disks/one\.dsk s6d2= fujinet=0" "the drives are listed"
+check_log webdisks "drives s5d1=\./disks/big\.po s5d2= s6d1=disks/one\.dsk s6d2=\./disks/two\.dsk s7d3=\./disks/hard\.hdv fujinet=0" "disks go in slots 5, 6 and 7"
+check_log webdisks "drives s5d1=\./disks/big\.po s5d2= s6d1= s6d2=\./disks/one\.dsk s7d3=" "an image put in another drive leaves the first"
+check_log webdisks "drives s5d1=\./disks/big\.po s5d2= s6d1= s6d2=\./disks/one\.dsk fujinet=0" "a hard disk is ejected; a missing file changes nothing"
+check_log webdisks "insert request: refused" "a drive the slot hasn't got is refused"
+check_log webdisks "frame 20[0-9]: drives s5d1=\./disks/big\.po s5d2= s6d1= s6d2= fujinet=0" "a disk is ejected while the menu is open"
+if grep -q "^s5d1 = \./disks/big\.po" "$D/config.kegs" && grep -q "^s6d2 = #" "$D/config.kegs"; then
+    pass "webdisks: config.kegs has them for the next boot"
+else
+    fail webdisks "config.kegs isn't up to date (see out/webdisks/config.kegs)"
+fi
+
+echo "Profiles"
+# boot N SCRIPT: a boot of the card in out/profiles, its log in logN.txt.
+boot() {
+    (cd "$OUT/profiles" && printf "$2" | BMAPPLE2_REFRESH=60 BMAPPLE2_CMDLINE="root=." "$SIM" > "log$1.txt" 2>&1)
+}
+# press FRAME USAGE...: presses the keys, ten frames apart.
+press() {
+    local f=$1 k; shift
+    for k in "$@"; do printf '%d key %s 1\\n%d key %s 0\\n' "$f" "$k" "$((f + 1))" "$k"; f=$((f + 10)); done
+}
+P=$OUT/profiles UP=0x52
+mkdir -p "$P/disks"
+ln -s "$TESTROMS" "$P/roms"
+head -c 143360 /dev/zero > "$P/disks/main.dsk"
+head -c 143360 /dev/zero > "$P/disks/game.dsk"
+printf 'webui=0\nvolume=60\n' > "$P/bmapple2.cfg"
+printf 's6d1 = disks/main.dsk\n' > "$P/config.kegs"
+cp "$P/bmapple2.cfg" "$P/before.cfg"
+# Menu, Profiles (seven down), New from Current Settings, a name.
+TO_PROFILES="$F10 $DOWN $DOWN $DOWN $DOWN $DOWN $DOWN $DOWN $ENTER"
+boot 1 "$(press 120 $TO_PROFILES $DOWN)\n218 shot menu.ppm\n$(press 220 $ENTER)\n240 type My Game\n$(press 300 $ENTER)\n500 quit\n"
+cp "$P/config.kegs" "$P/before.kegs"
+if grep -q "reboot requested" "$P/log1.txt" && grep -q "^profile=my-game" "$P/profiles/active.txt" 2>/dev/null &&
+   grep -q "^name=My Game" "$P/profiles/my-game/profile.txt"; then
+    pass "profiles: a new one is made and rebooted into"
+else
+    fail profiles "no new profile (see out/profiles/log1.txt)"
+fi
+G=$P/profiles/my-game
+if grep -q "^volume=60" "$G/bmapple2.cfg" 2>/dev/null && ! grep -q "^webui" "$G/bmapple2.cfg" &&
+   grep -q "^s6d1 = disks/main.dsk" "$G/config.kegs" 2>/dev/null && cmp -s "$P/bmapple2.cfg" "$P/before.cfg"; then
+    pass "profiles: it has the settings and disks, without the shared ones, and Main's are untouched"
+else
+    fail profiles "wrong settings in the new profile or in Main's bmapple2.cfg"
+fi
+# In the profile: another disk, and CRT Effect on; then its page in Select.
+boot 2 "100 drives\n101 insert 6 1 disks/game.dsk\n$(press 120 $F10 $DOWN $DOWN $DOWN $DOWN $ENTER $DOWN $DOWN $DOWN $ENTER $ESC)\n235 shot main.ppm\n$(press 240 $DOWN $DOWN $DOWN $ENTER $ENTER)\n295 shot select.ppm\n$(press 300 $DOWN $ENTER)\n325 shot page.ppm\n330 quit\n"
+if grep -q "drives .*s6d1=disks/main.dsk" "$P/log2.txt" && grep -q "^s6d1 = disks/game.dsk" "$G/config.kegs" &&
+   grep -q "^crt_shader=1" "$G/bmapple2.cfg" &&
+   cmp -s "$P/bmapple2.cfg" "$P/before.cfg" && cmp -s "$P/config.kegs" "$P/before.kegs"; then
+    pass "profiles: a disk and a setting changed in it are only its own"
+else
+    fail profiles "the changes aren't only in the profile (see out/profiles/log2.txt)"
+fi
+# A disk put in just before the reboot is kept: Select Profile, Main (the
+# first), Switch and Reboot (above Back).
+boot 3 "$(press 120 $TO_PROFILES $ENTER $ENTER $UP)\n235 shot switch.ppm\n238 insert 6 2 disks/main.dsk\n$(press 240 $ENTER)\n500 quit\n"
+if grep -q "reboot requested" "$P/log3.txt" && grep -q "^profile=main" "$P/profiles/active.txt" &&
+   grep -q "^s6d2 = disks/main.dsk" "$G/config.kegs"; then
+    pass "profiles: switching back to Main, with the last disk change kept"
+else
+    fail profiles "didn't switch to Main (see out/profiles/log3.txt)"
+fi
+# Main has its own disk again. Delete Profile, the profile, Delete This
+# Profile, Yes (above No).
+boot 4 "100 drives\n$(press 120 $TO_PROFILES $DOWN $DOWN $ENTER $ENTER $UP $ENTER $UP)\n275 shot delete.ppm\n$(press 280 $ENTER)\n320 quit\n"
+if grep -q "drives .*s6d1=disks/main.dsk" "$P/log4.txt" && [ ! -e "$G" ] && [ -e "$P/disks/game.dsk" ] &&
+   cmp -s "$P/bmapple2.cfg" "$P/before.cfg"; then
+    pass "profiles: deleted, and Main's settings and the disks are still there"
+else
+    fail profiles "not deleted (see out/profiles/log4.txt)"
+fi
+# A profile that isn't there: Main starts.
+printf 'profile=gone\n' > "$P/profiles/active.txt"
+boot 5 "100 drives\n$(press 120 $TO_PROFILES)\n215 shot gone.ppm\n220 quit\n"
+if grep -q "drives .*s6d1=disks/main.dsk" "$P/log5.txt"; then
+    pass "profiles: Main starts in place of one that is gone"
+else
+    fail profiles "Main didn't start (see out/profiles/log5.txt)"
 fi
 
 echo "Time zones a half or three quarters of an hour off"

@@ -29,6 +29,8 @@
  * The USB sticks (usbsticks.c): the card's top folder lists a folder for
  * each stick plugged in ("USB:", "USB2:", "USB3:"), and a path in one
  * ("/USB:/games/x.po") is the stick's ("USB:/games/x.po").
+ *
+ * With a profile running, KEGS's config.kegs is the profile's (platform.c).
  */
 
 #include <dirent.h>
@@ -59,6 +61,10 @@ int __real_mkdir(const char *path, mode_t mode);
 #define PATH_BUF 1024
 static const char *real_path(const char *path, char *buf)
 {
+	/* KEGS's own name for its settings, once it is in their folder. */
+	const char *config = bmapple2_kegs_config_file();
+	if (config != NULL && path != NULL && strcmp(path, "config.kegs") == 0)
+		return config;
 	return bmapple2_usb_path(path, buf, PATH_BUF) >= 0 ? buf : path;
 }
 

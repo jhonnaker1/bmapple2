@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Disks in the web UI: the Dashboard shows what is in each drive, with an
+  *Eject* button, and a disk image's *Actions* menu in Files puts it in a
+  drive, without restarting the machine
+- Profiles: complete setups, each with its own machine, disks (its own
+  `config.kegs`) and settings. *Profiles* in the menu makes one from the
+  current settings, switches, renames and deletes; the web UI has a page for
+  them too. The setup you have now becomes *Main*, and its files stay where
+  they are
+
 Fixes and features from the sibling projects (BMCoco 0.5.16, BMAtariST,
 BMAmiga, BMDOS) and BMA800XL:
 
@@ -30,7 +39,7 @@ BMAmiga, BMDOS) and BMA800XL:
   answers
 - `audio_buffer_ms` is at least 32 ms on the Pi 4 and 40 ms on the Pi 5,
   where shorter buffers break up
-- Tests: screen captures, the Network menu's clock, how frames are paced on
+- Tests: disks from the web UI, profiles, screen captures, the Network menu's clock, how frames are paced on
   the Pi 4 and 5, and where the picture goes on the display
 
 ## 0.4.7 – 2026-11-20

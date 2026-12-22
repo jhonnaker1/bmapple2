@@ -32,6 +32,8 @@
 
 #include <stdio.h>
 
+#include "../profiles/profiles.h"
+
 // The machine running (src/port/platform.c).
 extern "C" int bmapple2_machine(void);
 extern "C" const char *bmapple2_machine_name(int machine);
@@ -46,7 +48,7 @@ const char *const kRunTypes[] = {
 };
 
 const WebUiMachine kMachine = {
-    "/config.kegs", kRunTypes,
+    "config.kegs", kRunTypes,
 };
 
 char Lower(char c) {
@@ -88,9 +90,11 @@ int WebUiMachineCapsJson(char *out, unsigned size) {
   }
   run[used] = '\0';
 
+  char settings[PROFILES_MAX_PATH_LEN];
+  profiles_path(profiles_running()->id, kMachine.settings, settings, sizeof(settings));
   int length = snprintf(out, size,
                         "{\"settings\":\"%s\",\"run\":[%s]}",
-                        kMachine.settings, run);
+                        settings, run);
   if (length < 0 || (unsigned) length >= size) return -1;
   return length;
 }

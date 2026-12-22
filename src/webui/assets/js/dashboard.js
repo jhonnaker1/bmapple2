@@ -19,12 +19,12 @@
 //
 // Modified for BMA800XL from BMC64's src/webui/assets/js/dashboard.js:
 // BMA800XL's name and version, without profiles; a storage bar for each
-// USB stick.
+// USB stick; the Disk Drives card (from BMC64's Drives card).
 //
-// Modified for BMApple2.
+// Modified for BMApple2: KEGS's drives, by slot.
 //
 // Dashboard view and the Pi/system controls: status polling, hardware and
-// storage meters, and the reboot / shut down / restart / disable-web-UI
+// storage meters, the disks in the drives, and the reboot / shut down / restart / disable-web-UI
 // actions.
 //
 
@@ -154,12 +154,91 @@ async function pollStatus() {
     }
     /* otherwise keep last known values */
   }
+  if (ok) await refreshDrives();
   setConn(ok);
   scheduleStatus(ok ? POLL_OK_MS : POLL_FAIL_MS);
 }
 
 export function startStatusPolling() {
   pollStatus();
+}
+
+// ---- disk drives ----
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const baseName = (path) => path.split("/").pop();
+
+export const driveName = (d) => "slot " + d.slot + " drive " + d.drive;
+
+function drivesMsg(text, err) {
+  $("drives-msg").className = "msg" + (err ? " err" : "");
+  $("drives-msg").textContent = text;
+}
+
+function renderDrives({ drives, fujinet }) {
+  const box = $("drives-list");
+  box.textContent = "";
+  for (const d of drives) {
+    const unit = document.createElement("span");
+    unit.className = "unit";
+    unit.textContent = "Slot " + d.slot + " drive " + d.drive;
+    const img = document.createElement("span");
+    const name = baseName(d.path);
+    img.className = "img" + (name ? "" : " empty");
+    img.textContent = name || "empty";
+    img.title = d.path;
+    box.append(unit, img);
+    if (name) {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = "Eject";
+      b.title = "Eject " + name + " from " + driveName(d);
+      b.addEventListener("click", () => eject(d, name, b));
+      box.appendChild(b);
+    } else {
+      box.appendChild(document.createElement("span"));
+    }
+  }
+  $("drives-fuji").hidden = !fujinet;
+  $("drives-fuji").textContent = "FujiNet's " + fujinet +
+    (fujinet === 1 ? " device comes" : " devices come") + " before slot 7's drives.";
+  $("drives-card").hidden = false;
+}
+
+async function refreshDrives() {
+  try {
+    renderDrives(await api.getDrives());
+  } catch (e) {
+    /* keep what is shown */
+  }
+}
+
+// Whether a drive holds the image NAME ("" for none) within a few seconds:
+// the emulator waits for a turning drive to stop first.
+export async function waitForDrive(drive, name) {
+  for (let i = 0; i < 12; i++) {
+    const answer = await api.getDrives();
+    renderDrives(answer);
+    const d = answer.drives.find((x) => x.slot === drive.slot && x.drive === drive.drive);
+    if (baseName(d ? d.path : "") === name) return true;
+    await sleep(400);
+  }
+  return false;
+}
+
+async function eject(d, name, button) {
+  button.disabled = true;
+  try {
+    await api.detachDisk(d);
+    if (await waitForDrive(d, "")) {
+      drivesMsg("Ejected " + name + " from " + driveName(d) + ".");
+    } else {
+      drivesMsg(name + " is still in " + driveName(d) + ".", true);
+    }
+  } catch (e) {
+    drivesMsg("Could not eject " + name + " — " + e.message, true);
+    button.disabled = false;
+  }
 }
 
 // A storage bar for the SD card and each USB stick plugged in.

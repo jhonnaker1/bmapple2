@@ -33,8 +33,10 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - KEGS's own settings (F4) for disks, speed and the rest, and a menu (F10):
   the machine, a colour or monochrome monitor (white, green or amber), the
   volume, video, sound and network
+- Profiles: complete setups, each with its own machine, disks and settings,
+  to switch between from the menu or the web UI
 - Optional Ethernet or Wi-Fi with BMC64's web UI: manage the SD card from a
-  browser and start disk images; and a virtual modem on the modem port, to
+  browser, start disk images, and change disks without restarting; and a virtual modem on the modem port, to
   call telnet BBSes from a terminal program (`ATDTbbs.example.com:23`)
 
 ## ROMs
@@ -138,6 +140,8 @@ src/port/joystick.c        Gamepads and GPIO joysticks as the Apple II's joystic
 src/port/keymap.c          USB keys to Apple Desktop Bus key codes
 src/port/menu.c, osd.c     The menu, drawn in the Apple II's font
 src/port/screen_capture.c  PNG screen captures
+src/port/web_media.c       Disks put in and ejected from the web UI
+src/profiles/, settings.c  Profiles and the saved settings, from BMC64
 src/port/usbsticks.c       USB sticks in KEGS's file browser (with fswrap.c)
 src/port/kegs.mk           KEGS's source list
 third_party/kegs           KEGS (submodule)

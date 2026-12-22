@@ -99,7 +99,8 @@ for how the Pi 4 and 5 builds differ.
 PC, with a simulated display, sound and input in place of the Raspberry Pi.
 It runs scripted tests: booting, the display lock and timer pacing, the
 keyboard, gamepads, analog and digital joysticks, the menu, web UI requests
-(starting disk images in the right drive), ROMs made from MAME's chips,
+(starting disk images in the right drive, inserting and ejecting them),
+profiles, ROMs made from MAME's chips,
 saved settings, and checking the sound stays in step with the display.
 
 ```
@@ -164,6 +165,8 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/fbl.*`, `crt_pi_*`      | Display layer and CRT shaders (from BMC64)  |
 | `src/vchiqsound*`            | Sound through the VideoCore (from BMC64)    |
 | `src/options.*`              | `cmdline.txt` options                       |
+| `src/settings.*`             | The menu's saved settings, `bmapple2.cfg`   |
+| `src/profiles/`              | Profiles: the list, their files and the choice at boot (from BMC64); tested by `tools/profiles_test/run_tests.sh` |
 | `src/host.h`                 | Interface between kernel and emulator       |
 | `src/port/platform.c`        | KEGS's front end: picture, keyboard, mouse, ROMs, web UI requests; timing; main loop |
 | `src/port/snddrv.c`          | KEGS's sound output (for its sound_driver.c) |
@@ -175,7 +178,9 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/port/smartport.c`       | KEGS's slot 7 SmartPort, with a FujiNet's devices added (marked `BMAPPLE2`) |
 | `src/port/fujinet.c`         | A FujiNet-PC's devices over the network ("SmartPort over SLIP") |
 | `src/port/screen_capture.c`  | PNG screen captures                         |
-| `src/port/fswrap.c`          | `stat()` of the SD card's root, which FatFs can't do (`--wrap=stat`) |
+| `src/port/web_media.c`       | Disks put in and ejected from the web UI, and the list of drives |
+| `src/port/menu_profiles.c`, `profile_summary.c` | The Profiles menu, and what each profile sets up |
+| `src/port/fswrap.c`          | `stat()` of the SD card's root, which FatFs can't do, and `config.kegs` from the running profile (`--wrap`) |
 | `src/port/posix_extra.c`     | waitpid() for newlib                        |
 | `src/port/compat/`           | Empty stand-ins for headers newlib lacks    |
 | `src/port/kegs.mk`           | Which KEGS sources are built                |

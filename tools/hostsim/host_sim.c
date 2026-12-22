@@ -41,6 +41,10 @@
  *   <frame> shot <file.ppm>        save the visible screen
  *   <frame> audio                  print audio statistics
  *   <frame> webui <reboot|coldstart|capture>  a request from the web UI
+ *   <frame> insert <slot> <drive> <file>  a disk put in from the web UI
+ *   <frame> eject <slot> <drive>   and one taken out
+ *   <frame> drives                 list the drives as the web UI gets them (asks,
+ *                                  and logs them on the next frame)
  *   <frame> capture-result [timeout]  what the web UI gets for its capture
  *   <frame> run <path>             the web UI starts a file
  *   <frame> quit                   end the test
@@ -75,6 +79,8 @@
 
 #include "../../src/host.h"
 #include "../../src/port/screen_capture.h"
+#include "../../src/port/web_media.h"
+#include "../../src/settings.h"
 #include "live.h"
 
 /* src/port/fswrap.c is built in, with its __real_ calls going straight to
@@ -127,46 +133,25 @@ static const char *option(const char *name)
 	return NULL;
 }
 
-/* Settings changed by the menu, which win over BMAPPLE2_CMDLINE, as
-   bmapple2.cfg does on the Pi. Saved to ./bmapple2.cfg. */
-static char set_name[48][24], set_value[48][72];
-static int n_set;
-
+/* Settings changed by the menu, which win over BMAPPLE2_CMDLINE, as on the
+   Pi: src/settings.c, in the directory the simulator runs in. */
 int host_option_set(const char *name, const char *value)
 {
-	int i;
-	for (i = 0; i < n_set; i++)
-		if (strcmp(set_name[i], name) == 0)
-			break;
-	if (i == n_set) {
-		if (n_set == 48)
-			return 0;
-		snprintf(set_name[n_set++], sizeof(set_name[0]), "%s", name);
-	}
-	snprintf(set_value[i], sizeof(set_value[0]), "%s", value);
-	return 1;
+	return settings_set(name, value);
 }
 
 int host_options_save(void)
 {
-	FILE *f = fopen("bmapple2.cfg", "w");
-	int i;
-	if (f == NULL)
-		return 0;
-	for (i = 0; i < n_set; i++)
-		fprintf(f, "%s=%s\n", set_name[i], set_value[i]);
-	return fclose(f) == 0;
+	return settings_save();
 }
 
 const char *host_option(const char *name, const char *default_value)
 {
-	const char *v = option(name);
-	int i;
-	for (i = 0; i < n_set; i++)
-		if (strcmp(set_name[i], name) == 0)
-			v = set_value[i];
+	const char *v = settings_get(name);
 	static char ret[8][256];
 	static int slot;
+	if (v == NULL)
+		v = option(name);
 	if (v == NULL)
 		return default_value;
 	slot = (slot + 1) % 8;
@@ -545,6 +530,25 @@ static char line[1100];
 static int have_line = 0;
 static long line_frame = -1;
 
+/* The "drives" command: the record asked for, once the emulator has filled
+   it. */
+static unsigned drives_ticket;
+
+static void show_drives(void)
+{
+	static struct bmapple2_media m;
+	int i;
+	if (drives_ticket == 0 || !bmapple2_media_get(drives_ticket, &m))
+		return;
+	drives_ticket = 0;
+	fprintf(stderr, "[sim] frame %ld: drives s5d1=%s s5d2=%s s6d1=%s s6d2=%s", frame,
+	        m.slot5[0], m.slot5[1], m.slot6[0], m.slot6[1]);
+	for (i = 0; i < BMAPPLE2_MEDIA_SLOT7_DRIVES; i++)
+		if (m.slot7[i][0] != '\0')
+			fprintf(stderr, " s7d%d=%s", i + 1, m.slot7[i]);
+	fprintf(stderr, " fujinet=%d\n", m.fujinet);
+}
+
 static void run_script(void)
 {
 	for (;;) {
@@ -627,6 +631,15 @@ static void run_script(void)
 			        r == BMAPPLE2_CAPTURE_SAVED ? name
 			        : r == BMAPPLE2_CAPTURE_FAILED ? "failed"
 			        : r == BMAPPLE2_CAPTURE_TIMED_OUT ? "timed out" : "pending");
+		} else if (strcmp(cmd, "insert") == 0 || strcmp(cmd, "eject") == 0) {
+			char path[512] = "";
+			int slot = 0, drive = 0, ok;
+			sscanf(line + n, "%d %d %511s", &slot, &drive, path);
+			ok = cmd[0] == 'i' ? bmapple2_request_disk_insert(slot, drive, path)
+			                   : bmapple2_request_disk_eject(slot, drive);
+			fprintf(stderr, "[sim] %s request: %s\n", cmd, ok ? "queued" : "refused");
+		} else if (strcmp(cmd, "drives") == 0) {
+			drives_ticket = bmapple2_request_media();
 		} else if (strcmp(cmd, "audio") == 0) {
 			fprintf(stderr, "[sim] frame %ld: audio written %ld frames in %ld writes, "
 			        "queue before write min %.0f, after write max %.0f, underruns %ld, "
@@ -691,6 +704,7 @@ static void tick(void)
 		frame++;
 		type_step();
 		run_script();
+		show_drives();
 	}
 	if (frame > 2000000)
 		exit(1);
@@ -1085,6 +1099,7 @@ int main(void)
 	r = getenv("BMAPPLE2_REFRESH_LATER");
 	if (r)
 		refresh_later = atof(r);
+	settings_load();
 	bmapple2_main();
 	return 0;
 }

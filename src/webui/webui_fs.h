@@ -32,6 +32,8 @@
 #ifndef _webui_fs_h
 #define _webui_fs_h
 
+#include <circle/types.h>
+
 class CSocket;
 
 // GET /api/volumes  -> JSON list of browsable volumes with size/free.
@@ -86,5 +88,15 @@ void WebUiFsRename(CSocket *socket, const char *query);
 // be started: a disk image, put in the drive that boots it, and the
 // machine restarted. Answers 202 once queued; the outcome isn't reported.
 void WebUiFsAutostart(CSocket *socket, const char *query);
+
+// Resolves the vol and path query parameters to a disk image that exists,
+// named as the emulator opens it ("SD:/disks/x.dsk", "USB:/disks/x.dsk"). On
+// failure it has already answered (400 or 404) and returns FALSE.
+boolean WebUiFsResolveDisk(CSocket *socket, const char *query,
+                           char *volume_path, unsigned size);
+
+// Writes s as a JSON string, with the card's code page 850 names as UTF-8.
+namespace webhttp { class CChunkedResponse; }
+void WebUiFsWriteJson(webhttp::CChunkedResponse *r, const char *s);
 
 #endif

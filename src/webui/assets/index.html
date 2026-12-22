@@ -19,7 +19,7 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
   Modified for BMA800XL from BMC64's src/webui/assets/index.html:
-  BMA800XL's name and look, without the Update and Profiles pages.
+  BMA800XL's name and look, without the Update page.
 
   Modified for BMApple2. The drives under Files in the sidebar are from
   BMA800XL.
@@ -49,6 +49,7 @@
       <a class="nav-item" href="#/files" data-view="files"><span class="ni-ico">▤</span>Files</a>
       <div class="nav-drives" id="nav-drives" hidden></div>
       <a class="nav-item" href="#/screen-captures" data-view="screen-captures"><span class="ni-ico">▧</span>Screen Captures</a>
+      <a class="nav-item" href="#/profiles" data-view="profiles"><span class="ni-ico">▣</span>Profiles</a>
     </nav>
     <label class="up-drop side-drop" id="fb-drop" hidden>
       <input type="file" id="fb-drop-file" multiple hidden>
@@ -135,6 +136,14 @@
           </div>
           <div id="d-storage"></div>
         </div>
+
+        <div class="card" id="drives-card" hidden>
+          <h2><span class="c-ico">▣</span>Disk Drives</h2>
+          <div class="drives" id="drives-list"></div>
+          <p class="fb-note" id="drives-fuji" hidden></p>
+          <p class="fb-note">To put a disk in, use <b>Actions ▾</b> on the image in <b>Files</b>.</p>
+          <p class="msg" id="drives-msg"></p>
+        </div>
       </div>
     </section>
 
@@ -220,6 +229,20 @@
             <button class="btn" type="submit" autofocus>Close</button>
           </form>
         </dialog>
+      </div>
+    </section>
+
+    <section class="view" id="view-profiles" hidden>
+      <div class="card">
+        <h2><span class="c-ico">▣</span>Profiles</h2>
+        <div class="fb-bar pf-bar">
+          <span class="pf-shared">Network, web UI, time zone, logging, picture size and sound output are the same in every profile; they are kept in /bmapple2.cfg, with Main’s settings.</span>
+          <button class="btn" id="pf-shared">✎ bmapple2.cfg</button>
+          <button class="btn" id="pf-refresh" title="Refresh">⟳</button>
+        </div>
+        <p class="msg pf-warn" id="pf-warn" hidden></p>
+        <div class="pf-grid" id="pf-list"></div>
+        <p class="msg" id="pf-status"></p>
       </div>
     </section>
 

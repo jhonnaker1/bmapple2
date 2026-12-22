@@ -36,7 +36,10 @@
 // POST /api/shutdown, POST /api/reset, GET /api/volumes, GET /api/fs/list, GET /api/fs/download,
 // POST /api/fs/upload, POST /api/fs/save, POST /api/fs/delete,
 // POST /api/fs/mkdir, POST /api/fs/rename, POST /api/fs/autostart,
-// POST /api/webui/disable.
+// POST /api/webui/disable, POST /api/screen-capture, GET /api/drives, POST
+// /api/drive/attach, POST /api/drive/detach (in webui_media.cpp), GET
+// /api/profiles, POST /api/profiles/switch, POST /api/profiles/rename, POST
+// /api/profiles/delete (in webui_profiles.cpp).
 //
 // When a PIN is configured, every request must carry HTTP Basic Auth
 // (Authorization: Basic base64(<user>:<pin>)); the username is ignored.
@@ -50,6 +53,8 @@
 #include "webui_fs.h"
 #include "webui_http.h"
 #include "webui_machine.h"
+#include "webui_media.h"
+#include "webui_profiles.h"
 #include "../port/screen_capture.h"
 
 #include <circle/bcmpropertytags.h>
@@ -607,6 +612,40 @@ boolean HandleConnection(CSocket *socket, const CIPAddress &client_ip,
 
   if (is_post && strcmp(target, "/api/fs/autostart") == 0) {
     WebUiFsAutostart(socket, query);
+    return FALSE;
+  }
+
+  if (is_get && strcmp(target, "/api/drives") == 0) {
+    WebUiMediaDrives(socket);
+    return FALSE;
+  }
+
+  if (is_get && strcmp(target, "/api/profiles") == 0) {
+    WebUiProfiles(socket);
+    return FALSE;
+  }
+
+  if (is_post && (strcmp(target, "/api/drive/attach") == 0 ||
+                  strcmp(target, "/api/drive/detach") == 0 ||
+                  strcmp(target, "/api/profiles/switch") == 0 ||
+                  strcmp(target, "/api/profiles/rename") == 0 ||
+                  strcmp(target, "/api/profiles/delete") == 0)) {
+    // Same cross-site protection as /api/fs/save above.
+    if (!HasHeader(request, "x-bmapple2-web:")) {
+      SendText(socket, 403, "Forbidden", "missing X-BMApple2-Web header\n");
+      return FALSE;
+    }
+    if (strcmp(target, "/api/drive/attach") == 0) {
+      WebUiMediaDriveAttach(socket, query);
+    } else if (strcmp(target, "/api/drive/detach") == 0) {
+      WebUiMediaDriveDetach(socket, query);
+    } else if (strcmp(target, "/api/profiles/switch") == 0) {
+      WebUiProfileSwitch(socket, query);
+    } else if (strcmp(target, "/api/profiles/rename") == 0) {
+      WebUiProfileRename(socket, query);
+    } else {
+      WebUiProfileDelete(socket, query);
+    }
     return FALSE;
   }
 

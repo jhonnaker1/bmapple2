@@ -90,6 +90,7 @@ void bmapple2_set_machine(int machine);
 enum { BMAPPLE2_MONITORS = 4 };
 int bmapple2_monitor(void);
 const char *bmapple2_monitor_name(int monitor);
+const char *bmapple2_monitor_key(int monitor);   /* monitor= */
 void bmapple2_set_monitor(int monitor);
 /* The sound volume, 0-100 (kept in bmapple2.cfg). */
 int bmapple2_volume(void);
@@ -102,6 +103,14 @@ void bmapple2_request_power(int power_off);
 void bmapple2_restart(void);
 /* Web UI requests waiting to be done; menus close for them. */
 int bmapple2_pending_requests(void);
+/* The config.kegs KEGS uses in place of the one in the card's top folder (a
+   profile's), or NULL; and writing one for another profile (0 if it can't). */
+const char *bmapple2_kegs_config_file(void);
+int bmapple2_save_config_to_profile(const char *id);
+/* The machine that KEY is in machine=, or KEY itself if it isn't one. */
+const char *bmapple2_machine_key_name(const char *key);
+/* The menu's Profiles page (menu_profiles.c). */
+void bmapple2_profiles_menu(void);
 /* Opens KEGS's own configuration screen (F4). */
 void bmapple2_kegs_config(void);
 

@@ -18,9 +18,10 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 // Modified for BMA800XL from BMC64's src/webui/assets/js/api.js:
-// BMA800XL's request header, without profiles; listDir takes the volume.
+// BMA800XL's request header, and its profile calls; listDir takes the
+// volume.
 //
-// Modified for BMApple2.
+// Modified for BMApple2: KEGS's drives, by slot.
 //
 // Every call to the device's /api/* endpoints lives here, so the other
 // modules deal only in plain values and ApiError.
@@ -94,6 +95,32 @@ export const deleteFile = (vol, path, { recursive = false } = {}) =>
 
 export const autostart = (vol, path) =>
   post("/api/fs/autostart?" + fsQuery(vol, path));
+
+// ---- drives ----
+
+const driveQuery = (d) => "slot=" + d.slot + "&drive=" + d.drive;
+
+export const getDrives = () => getJson("/api/drives");
+// Insert without a restart; getDrives() shows whether KEGS took it.
+export const attachDisk = (d, vol, path) =>
+  post("/api/drive/attach?" + driveQuery(d) + "&" + fsQuery(vol, path),
+       { headers: WEB_HEADER });
+export const detachDisk = (d) =>
+  post("/api/drive/detach?" + driveQuery(d), { headers: WEB_HEADER });
+
+// ---- profiles ----
+
+const idQuery = (id) => "id=" + encodeURIComponent(id);
+
+export const getProfiles = () => getJson("/api/profiles");
+// Switches and reboots.
+export const switchProfile = (id) =>
+  post("/api/profiles/switch?" + idQuery(id), { headers: WEB_HEADER });
+export const renameProfile = (id, name) =>
+  post("/api/profiles/rename?" + idQuery(id) + "&name=" + encodeURIComponent(name),
+       { headers: WEB_HEADER });
+export const deleteProfile = (id) =>
+  post("/api/profiles/delete?" + idQuery(id), { headers: WEB_HEADER });
 
 // Replace an editable config file with `text`.
 export const saveFile = (vol, path, text) =>
