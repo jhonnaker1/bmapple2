@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 – 2026-12-22
 
 - Disks in the web UI: the Dashboard shows what is in each drive, with an
   *Eject* button, and a disk image's *Actions* menu in Files puts it in a
@@ -39,8 +39,9 @@ BMAmiga, BMDOS) and BMA800XL:
   answers
 - `audio_buffer_ms` is at least 32 ms on the Pi 4 and 40 ms on the Pi 5,
   where shorter buffers break up
-- Tests: disks from the web UI, profiles, screen captures, the Network menu's clock, how frames are paced on
-  the Pi 4 and 5, and where the picture goes on the display
+- Tests: disks from the web UI, profiles, screen captures, the Network
+  menu's clock, how frames are paced on the Pi 4 and 5, and where the
+  picture goes on the display
 
 ## 0.4.7 – 2026-11-20
 
