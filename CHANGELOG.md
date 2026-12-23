@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 – 2026-12-23
 
 - Hard disks (the disk images in slot 7) are read ahead, and writes that
   follow one another are gathered for up to a tenth of a second and written
