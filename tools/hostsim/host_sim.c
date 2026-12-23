@@ -106,6 +106,7 @@ FILE *__real_fopen(const char *path, const char *mode) { return fopen(path, mode
 DIR *__real_opendir(const char *path) { return opendir(path); }
 struct dirent *__real_readdir(DIR *dir) { return readdir(dir); }
 int __real_closedir(DIR *dir) { return closedir(dir); }
+int __real_close(int fd) { return close(fd); }
 int __real_unlink(const char *path) { return unlink(path); }
 int __real_rename(const char *from, const char *to) { return rename(from, to); }
 int __real_mkdir(const char *path, mode_t mode) { return mkdir(path, mode); }

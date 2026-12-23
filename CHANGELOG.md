@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Hard disks (the disk images in slot 7) are read ahead, and writes that
+  follow one another are gathered for up to a tenth of a second and written
+  together, so the Apple waits for the SD card less (from BMNeXT, by way of
+  BMCoco). The log says every 30 seconds how long it waited
+- Big disk images: moving back in the image no longer follows it through the
+  card's file system from its start (FatFs's fast seek, from BMNeXT)
+
 ## 0.5.0 – 2026-12-22
 
 - Disks in the web UI: the Dashboard shows what is in each drive, with an

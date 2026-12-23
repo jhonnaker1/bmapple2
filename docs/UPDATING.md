@@ -16,7 +16,7 @@ BMApple2 is in `src/port/`:
 | `src/port/joystick.c` | In place of `joystick_driver.c`: `joystick_init()`, `joystick_update()`, `joystick_update_buttons()` |
 | `src/port/scc_stub.c` | In place of `scc_unixdriver.c` on the Pi |
 | `src/port/scc_socket_driver.c` | KEGS's `scc_socket_driver.c` (the virtual modem), changed: Circle's sockets, dialling in the background. When KEGS is updated, take its new version and make the changes (marked `BMAPPLE2`) again |
-| `src/port/smartport.c` | KEGS's `smartport.c` (slot 7's SmartPort), changed: a FujiNet's units come first (`src/port/fujinet.c`). When KEGS is updated, take its new version and make the changes (marked `BMAPPLE2`) again |
+| `src/port/smartport.c` | KEGS's `smartport.c` (slot 7's SmartPort), changed: a FujiNet's units come first (`src/port/fujinet.c`), and disk images are read and written through `src/port/imgfile.c`. When KEGS is updated, take its new version and make the changes (marked `BMAPPLE2`) again |
 | `src/port/keymap.c` | USB keys to the ADB codes KEGS takes |
 | `src/port/osd.c` | Draws the menu with KEGS's font (`g_font_array`) |
 | `src/port/compat/` | Empty `sys/ioctl.h`, `sys/ipc.h`, `sys/shm.h` for newlib |
@@ -52,8 +52,10 @@ To move to a new KEGS release:
 
 circle-stdlib is a submodule in `third_party/circle-stdlib`, pinned to the
 same revision BMC64 uses. `make_all.sh` applies the patches in `src/patches/`
-to Circle before building:
+to Circle and circle-newlib before building:
 
+- `circle_fatfs_fastseek_patch.diff` and `newlib_fastseek_patch.diff` turn on
+  FatFs's fast seek for big disk images
 - `circle_sysconfig_patch.diff` enables multi-core and the USB FIQ
 - `circle_linux_bug_patch.diff` turns off `BUG_ON`, whose checks in Circle's
   Linux emulation (used by VCHIQ for display and sound) only allow core 0;

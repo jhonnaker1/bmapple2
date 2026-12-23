@@ -39,7 +39,7 @@ OBJS = src/main.o src/kernel.o src/logging.o src/options.o src/settings.o \
        src/port/platform.o src/port/keymap.o src/port/joystick.o \
        src/port/snddrv.o src/port/menu.o src/port/osd.o \
        src/port/scc_stub.o src/port/scc_socket_driver.o src/port/posix_extra.o \
-       src/port/fswrap.o src/port/usbsticks.o src/port/smartport.o src/port/fujinet.o \
+       src/port/fswrap.o src/port/imgfile.o src/port/usbsticks.o src/port/smartport.o src/port/fujinet.o \
        src/port/screen_capture.o src/port/web_media.o \
        src/port/menu_profiles.o src/port/profile_summary.o \
        src/network.o src/network_time_sync.o \
@@ -80,7 +80,7 @@ include $(CIRCLEHOME)/Rules.mk
 INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
 
 # See src/port/fswrap.c
-LDFLAGS += --wrap=stat --wrap=lstat --wrap=open --wrap=fopen --wrap=opendir \
+LDFLAGS += --wrap=stat --wrap=lstat --wrap=open --wrap=close --wrap=fopen --wrap=opendir \
            --wrap=readdir --wrap=closedir --wrap=unlink --wrap=rename --wrap=mkdir
 
 VERSION_DEFINES = -DBMAPPLE2_VERSION=\"$(BMAPPLE2_VERSION)\" \

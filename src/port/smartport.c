@@ -15,7 +15,8 @@ const char rcsid_smartport_c[] = "@(#)$KmKId: smartport.c,v 1.61 2024-09-15 13:5
 /*
  * BMApple2: KEGS 1.38's smartport.c (slot 7's SmartPort and ProDOS block
  * calls, and booting from slot 7), with a FujiNet's devices added
- * (fujinet.c). KEGS's own is left out (src/port/kegs.mk). The changes,
+ * (fujinet.c), and its disk images read and written in big pieces
+ * (imgfile.c). KEGS's own is left out (src/port/kegs.mk). The changes,
  * each marked BMAPPLE2:
  *
  *  - While a FujiNet is connected, its units (its disks, network, clock,
@@ -27,6 +28,8 @@ const char rcsid_smartport_c[] = "@(#)$KmKId: smartport.c,v 1.61 2024-09-15 13:5
  *  - Booting from slot 7 (do_c700()) boots FujiNet's first disk when the
  *    "fujinet" setting is on, waiting for FujiNet to connect if it hasn't
  *    yet (up to "fujinet_wait" seconds; 15 if not set).
+ *  - Blocks are read and written through imgfile.c, in bigger pieces than
+ *    the Apple's 512 bytes.
  *
  * When updating KEGS, compare KEGS's new smartport.c with its old one and
  * bring the changes here (docs/UPDATING.md).
@@ -35,6 +38,7 @@ const char rcsid_smartport_c[] = "@(#)$KmKId: smartport.c,v 1.61 2024-09-15 13:5
 #include "defc.h"
 #include "../host.h"	/* BMAPPLE2 */
 #include "bmapple2.h"	/* BMAPPLE2 */
+#include "imgfile.h"	/* BMAPPLE2 */
 
 extern int Verbose;
 extern int Halt_on;
@@ -719,7 +723,7 @@ do_read_c7(int unit_num, word32 buf, word32 blk)
 	byte	local_buf[0x200];
 	Disk	*dsk;
 	byte	*bptr;
-	dword64	dimage_start, dimage_size, dret;
+	dword64	dimage_start, dimage_size;		// BMAPPLE2: no dret
 	word32	val;
 	int	len, fd;
 	int	i;
@@ -760,15 +764,9 @@ do_read_c7(int unit_num, word32 buf, word32 blk)
 			local_buf[i] = bptr[i];
 		}
 	} else {
-		dret = kegs_lseek(fd, dimage_start + blk*0x200ULL, SEEK_SET);
-		if(dret != (dimage_start + blk*0x200ULL)) {
-			halt_printf("lseek ret %08llx, errno:%d\n", dret,
-									errno);
-			smartport_error();
-			return 0x27;
-		}
-
-		len = (int)read(fd, &local_buf[0], 0x200);
+		// BMAPPLE2: was kegs_lseek() and read()
+		len = (int)imgfile_read(fd, &local_buf[0], 0x200,
+						dimage_start + blk*0x200ULL);
 		if(len != 0x200) {
 			printf("read returned %08x, errno:%d, blk:%04x, unit:"
 				"%02x\n", len, errno, blk, unit_num);
@@ -846,21 +844,15 @@ do_write_c7(int unit_num, word32 buf, word32 blk)
 	if(dsk->dynapro_info_ptr) {
 		dynapro_write(dsk, &local_buf[0], blk*0x200UL, 0x200);
 	} else {
-		dret = kegs_lseek(fd, dimage_start + blk*0x200ULL, SEEK_SET);
-		if(dret != (dimage_start + blk*0x200ULL)) {
-			halt_printf("lseek returned %08llx, errno: %d\n", dret,
-								errno);
-			smartport_error();
-			return 0x27;
-		}
-
+		// BMAPPLE2: was kegs_lseek() here and write() below
+		dret = dimage_start + blk*0x200ULL;
 		if(dret >= (dimage_start + dimage_size)) {
 			halt_printf("Tried to write to %08llx\n", dret);
 			smartport_error();
 			return 0x27;
 		}
 
-		len = (int)write(fd, &local_buf[0], 0x200);
+		len = (int)imgfile_write(fd, &local_buf[0], 0x200, dret);
 		if(len != 0x200) {
 			halt_printf("write ret %08x bytes, errno: %d\n", len,
 									errno);
@@ -938,6 +930,7 @@ do_format_c7(int unit_num)
 	}
 
 	if(!dsk->dynapro_info_ptr) {
+		imgfile_release(fd);		// BMAPPLE2
 		dret = kegs_lseek(fd, dimage_start, SEEK_SET);
 		if(dret != dimage_start) {
 			halt_printf("lseek returned %08llx, errno: %d\n", dret,

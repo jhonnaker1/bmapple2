@@ -30,6 +30,8 @@
  * each stick plugged in ("USB:", "USB2:", "USB3:"), and a path in one
  * ("/USB:/games/x.po") is the stick's ("USB:/games/x.po").
  *
+ * Before a disk image is closed, imgfile.c writes out what it holds of it.
+ *
  * With a profile running, KEGS's config.kegs is the profile's (platform.c).
  */
 
@@ -44,6 +46,7 @@
 
 #include "../host.h"
 #include "bmapple2.h"
+#include "imgfile.h"
 
 int __real_stat(const char *path, struct stat *st);
 int __real_lstat(const char *path, struct stat *st);
@@ -52,6 +55,7 @@ FILE *__real_fopen(const char *path, const char *mode);
 DIR *__real_opendir(const char *path);
 struct dirent *__real_readdir(DIR *dir);
 int __real_closedir(DIR *dir);
+int __real_close(int fd);
 int __real_unlink(const char *path);
 int __real_rename(const char *from, const char *to);
 int __real_mkdir(const char *path, mode_t mode);
@@ -117,6 +121,13 @@ int __wrap_open(const char *path, int flags, ...)
 		va_end(ap);
 	}
 	return __real_open(real_path(path, buf), flags, mode);
+}
+
+/* KEGS closes disk images: what imgfile.c still has goes to the card. */
+int __wrap_close(int fd)
+{
+	imgfile_release(fd);
+	return __real_close(fd);
 }
 
 FILE *__wrap_fopen(const char *path, const char *mode)

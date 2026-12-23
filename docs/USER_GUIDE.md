@@ -488,6 +488,10 @@ anything it didn't like). Choose where it goes with `enable_logging` in
   the web UI's file manager to send with a bug report. Writing it costs a
   little time on each frame, so switch it off once you have what you need.
 
+While hard disks are used, a line every 30 seconds ("Hard disk images: ...")
+says how many blocks the Apple read and wrote, in how many pieces, and how
+long it waited for the SD card or USB stick.
+
 ## Troubleshooting
 
 **KEGS's settings screen opens by itself at boot**: it has no ROM. See

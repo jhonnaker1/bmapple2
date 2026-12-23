@@ -74,7 +74,7 @@ rebooted from there, without touching the SD card.
 1. `./clean_all.sh` cleans everything, including the third party builds,
    and resets Circle to its pinned revision.
 2. `./make_all.sh [pi0|pi2|pi3|pi4|pi5] [--skip-patches]` applies `src/patches/` to
-   Circle, builds circle-stdlib (Circle and newlib) and the Circle addons
+   Circle and circle-newlib, builds circle-stdlib (Circle and newlib) and the Circle addons
    for one board (pi3 if none is given), then the kernel: `kernel8-32.img`
    for pi3, `kernel7.img` for pi2, `kernel.img` for pi0 (Circle's Raspberry
    Pi 1), `kernel8-rpi4.img` (64-bit) for pi4,
@@ -175,16 +175,17 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/port/menu.c`, `osd.c`   | The menu and its on-screen display          |
 | `src/port/scc_stub.c`        | KEGS's host serial port driver, for a Pi with none |
 | `src/port/scc_socket_driver.c` | KEGS's virtual modem, changed for Circle's sockets and dialling in the background (marked `BMAPPLE2`) |
-| `src/port/smartport.c`       | KEGS's slot 7 SmartPort, with a FujiNet's devices added (marked `BMAPPLE2`) |
+| `src/port/smartport.c`       | KEGS's slot 7 SmartPort, with a FujiNet's devices added and disk images read and written through `imgfile.c` (marked `BMAPPLE2`) |
+| `src/port/imgfile.c`         | Slot 7's disk images (hard disks) read and written in big pieces |
 | `src/port/fujinet.c`         | A FujiNet-PC's devices over the network ("SmartPort over SLIP") |
 | `src/port/screen_capture.c`  | PNG screen captures                         |
 | `src/port/web_media.c`       | Disks put in and ejected from the web UI, and the list of drives |
 | `src/port/menu_profiles.c`, `profile_summary.c` | The Profiles menu, and what each profile sets up |
-| `src/port/fswrap.c`          | `stat()` of the SD card's root, which FatFs can't do, and `config.kegs` from the running profile (`--wrap`) |
+| `src/port/fswrap.c`          | `stat()` of the SD card's root, which FatFs can't do, `config.kegs` from the running profile, and what `imgfile.c` holds written out before a file is closed (`--wrap`) |
 | `src/port/posix_extra.c`     | waitpid() for newlib                        |
 | `src/port/compat/`           | Empty stand-ins for headers newlib lacks    |
 | `src/port/kegs.mk`           | Which KEGS sources are built                |
-| `src/patches/`               | Changes applied to Circle by `make_all.sh`  |
+| `src/patches/`               | Changes applied to Circle and circle-newlib by `make_all.sh` |
 | `sdcard/`                    | Files for the SD card                       |
 | `third_party/kegs`           | KEGS (submodule)                            |
 | `third_party/zlib`           | zlib's compression, for the screen captures (see its `UPDATING.md`) |

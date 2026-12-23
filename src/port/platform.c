@@ -45,6 +45,7 @@
 
 #include "../host.h"
 #include "bmapple2.h"
+#include "imgfile.h"
 #include "osd.h"
 #include "screen_capture.h"
 #include "web_media.h"
@@ -455,13 +456,15 @@ int micro_sleep(double dtime)
 
 /* ---- Files ---------------------------------------------------------------- */
 
-/* KEGS writes to disk images as the IIgs writes to its disks, with nothing
-   kept back to write later, but the SD card's file system caches what it can.
-   Since the Pi can be switched off at any time, push everything out to the
-   card once a second. */
+/* KEGS writes to disk images as the IIgs writes to its disks (imgfile.c
+   gathers a hard disk's writes for up to a tenth of a second), but the SD
+   card's file system caches what it can. Since the Pi can be switched off at
+   any time, push everything out to the card once a second. */
 static void sync_files(void)
 {
 	int fd;
+	imgfile_flush();
+	imgfile_expire();
 	fflush(NULL);
 	for (fd = 3; fd < 30; fd++)
 		fsync(fd);
@@ -689,6 +692,7 @@ static void handle_requests(void)
 		if (g_config_kegs_auto_update && g_config_kegs_update_needed)
 			config_write_config_kegs_file(0);
 		sync_files();
+		imgfile_report();
 		/* Tell the far end (the modem's BBS) the connection is over; a
 		   reboot alone would leave it waiting. */
 		host_tcp_close_all();
@@ -705,6 +709,7 @@ void bmapple2_idle(void)
 {
 	double now = host_time();
 	bmapple2_feed_silence();
+	imgfile_tick();
 	bmapple2_fujinet_poll();
 	bmapple2_do_captures();
 	bmapple2_media_requests();
@@ -1076,7 +1081,7 @@ void bmapple2_main(void)
 	static char cfg_path[256];
 	static char *argv[8];
 	int argc = 0, pitch;
-	double last_second;
+	double last_second, last_report;
 
 	if (host_video_init(FB_W, FB_H, &fb_pixels, &pitch) != 0) {
 		printf("BMApple2: no display\n");
@@ -1175,7 +1180,7 @@ void bmapple2_main(void)
 		}
 	}
 
-	last_second = host_time();
+	last_second = last_report = host_time();
 	for (;;) {
 		double now;
 
@@ -1202,8 +1207,13 @@ void bmapple2_main(void)
 		draw_disk_activity();
 		osd_draw_notification(fb_pixels, fb_pitch_px, FB_W, FB_H);
 		host_video_present(vsync_lock);
+		imgfile_tick();
 
 		now = host_time();
+		if (now - last_report >= 30.0) {
+			last_report = now;
+			imgfile_report();
+		}
 		if (now - last_second >= 1.0) {
 			last_second = now;
 			sync_files();

@@ -740,6 +740,25 @@ wait $FUJIPID
 check_log fujinet_gone "FujiNet: FujiNet closed the connection; disconnected" "a FujiNet that goes away is let go"
 check_log fujinet_gone "quit at frame 301" "and the Apple goes on"
 
+echo "Hard disk images, read and written in big pieces (imgfile.c)"
+mkdir -p "$OUT/imgfile" "$OUT/harddisk"
+if (cd "$OUT/imgfile" && "$HERE/build/imgfile_test" > log.txt 2>&1); then
+    grep "^PASS" "$OUT/imgfile/log.txt"
+else
+    grep "^FAIL" "$OUT/imgfile/log.txt"
+    fail imgfile "see out/imgfile/log.txt"
+fi
+# A boot block that writes and reads 128 blocks (make_disk_test.py).
+python3 "$HERE/make_disk_test.py" make "$OUT/harddisk/test.po"
+printf 's7d1 = test.po\n' > "$OUT/harddisk/config.kegs"
+run harddisk 60 "$OUT/bootroms" "" '500 webui reboot\n520 quit\n'
+if python3 "$HERE/make_disk_test.py" check "$OUT/harddisk/test.po"; then
+    pass "harddisk: the Apple's blocks are read and written right"
+else
+    fail harddisk "see out/harddisk/log.txt"
+fi
+check_log harddisk "Hard disk images: 129 reads in [1-9] pieces, .* 129 writes in ([1-9]|[1-3][0-9]) pieces" "in fewer, bigger pieces"
+
 if [ -n "${BMAPPLE2_ROMS:-}" ]; then
     echo "Apple IIgs (real ROM from $BMAPPLE2_ROMS)"
     run iigs 60 "$BMAPPLE2_ROMS" "" '300 shot boot.ppm\n310 type PRINT "HELLO"\\n\n500 shot hello.ppm\n600 audio\n601 quit\n'

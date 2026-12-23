@@ -18,7 +18,7 @@ OBJS := $(addprefix $(OUT)/kegs/,$(KEGS_SRCS:.c=.o) $(KEGS_HOST_SRCS:.c=.o)) \
         $(OUT)/port/platform.o $(OUT)/port/keymap.o $(OUT)/port/joystick.o \
         $(OUT)/port/snddrv.o $(OUT)/port/menu.o $(OUT)/port/osd.o \
         $(OUT)/port/scc_socket_driver.o $(OUT)/port/usbsticks.o \
-        $(OUT)/port/fswrap.o $(OUT)/port/smartport.o $(OUT)/port/fujinet.o \
+        $(OUT)/port/fswrap.o $(OUT)/port/imgfile.o $(OUT)/port/smartport.o $(OUT)/port/fujinet.o \
         $(OUT)/port/screen_capture.o $(OUT)/port/web_media.o \
         $(OUT)/port/menu_profiles.o $(OUT)/port/profile_summary.o \
         $(addprefix $(OUT)/bmapple2/,settings.o profiles/profile_boot.o profiles/profile_kv.o profiles/profile_store.o sdcard/sd_fs_file.o) \
@@ -29,7 +29,13 @@ OBJS := $(addprefix $(OUT)/kegs/,$(KEGS_SRCS:.c=.o) $(KEGS_HOST_SRCS:.c=.o)) \
 BMAPPLE2_HEADERS := $(ROOT)/src/settings.h $(wildcard $(ROOT)/src/profiles/*.h) \
                     $(ROOT)/src/port/profile_summary.h $(ROOT)/src/sdcard/sd_fs.h
 
-all: $(OUT)/bmapple2_sim
+all: $(OUT)/bmapple2_sim $(OUT)/imgfile_test
+
+$(OUT)/imgfile_test: imgfile_test.c $(ROOT)/src/port/imgfile.c $(ROOT)/src/port/imgfile.h $(ROOT)/src/host.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Wall -Wextra -o $@ $<
+
+$(OUT)/port/platform.o $(OUT)/port/fswrap.o $(OUT)/port/smartport.o $(OUT)/port/imgfile.o: $(ROOT)/src/port/imgfile.h
 
 $(OUT)/bmapple2_sim: $(OBJS)
 	$(CC) -o $@ $(OBJS) -lm
@@ -39,8 +45,8 @@ $(OUT)/kegs/clock.o: $(KEGS)/clock.c
 	@$(CC) $(CFLAGS) $(KEGS_CLOCK_RENAMES) -w -c -o $@ $<
 
 # KEGS's config.c opens config.kegs through fswrap.c, as on the Pi, for the
-# profiles' own ones.
-$(OUT)/kegs/config.o: $(KEGS)/config.c wrap_open.h
+# profiles' own ones; it and iwm.c close the disk images through it.
+$(OUT)/kegs/config.o $(OUT)/kegs/iwm.o: $(OUT)/kegs/%.o: $(KEGS)/%.c wrap_open.h
 	@mkdir -p $(dir $@)
 	@$(CC) $(CFLAGS) -include $(CURDIR)/wrap_open.h -w -c -o $@ $<
 
